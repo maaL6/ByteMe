@@ -3,6 +3,11 @@ spring:
     name: byteme
   autoconfigure:
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  cache:
+    type: caffeine
+    cache-names: [menuLists]
+    caffeine:
+      spec: maximumSize=4096,expireAfterWrite=3s,recordStats
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

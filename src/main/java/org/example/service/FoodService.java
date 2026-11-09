@@ -7,6 +7,7 @@ import org.example.dto.FoodRequest;
 import org.example.entity.Food;
 import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,7 @@ public class FoodService {
     private final CategoryRepository categoryRepository;
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "menuLists", key = "#p0 == null ? 'all' : #p0", sync = true)
     public List<FoodDto> getActiveFoods(Long categoryId) {
         if (categoryId != null) requireCategory(categoryId);
         return foodRepository.findActive(categoryId).stream().map(FoodDto::fromEntity).toList();
