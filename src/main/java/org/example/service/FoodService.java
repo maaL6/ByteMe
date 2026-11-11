@@ -34,6 +34,7 @@ public class FoodService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = "menuDetails", sync = true)
     public FoodDto getFoodById(Long id) {
         Food food = findFood(id);
         if (!ACTIVE.equals(food.getStatus())) {
