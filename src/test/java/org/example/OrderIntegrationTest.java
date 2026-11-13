@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -21,8 +22,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.example.dto.AddToCartRequest;
+import org.example.dto.FoodRequest;
 import org.example.dto.UpdateCartItemRequest;
 import org.example.service.CartService;
+import org.example.service.FoodService;
 import org.example.common.BusinessException;
 import org.example.dto.CreateOrderRequest;
 import org.example.entity.*;
@@ -35,6 +38,7 @@ import static org.example.OrderServiceTest.CUSTOMER;
 import static org.example.OrderServiceTest.EMPLOYEE;
 import static org.example.OrderServiceTest.assertCode;
 import static org.example.OrderServiceTest.dineIn;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -55,10 +59,13 @@ class OrderIntegrationTest {
 
     @Autowired JdbcTemplate db;
     @Autowired OrderService service;
+    @Autowired FoodService foods;
+    @Autowired CacheManager caches;
     @Autowired TransactionTemplate transactions;
     @MockitoSpyBean CartService carts;
 
     @BeforeEach void seed() {
+        caches.getCacheNames().forEach(name -> Objects.requireNonNull(caches.getCache(name)).invalidate());
         for (String table : List.of("order_items", "orders", "cart_items", "carts", "foods", "categories", "users"))
             db.update("DELETE FROM " + table);
         new ResourceDatabasePopulator(new ClassPathResource("db/seed.sql"))
@@ -67,6 +74,49 @@ class OrderIntegrationTest {
 
     private CartService cartTarget() {
         return AopTestUtils.getUltimateTargetObject(carts);
+    }
+
+    @Test void committedMenuWritesInvalidateListAndDetailCaches() {
+        var before = foods.getFoodById(1L);
+        var oldCategory = foods.getActiveFoods(before.categoryId());
+        long newCategory = before.categoryId() == 1L ? 2L : 1L;
+        foods.getActiveFoods(newCategory);
+        var all = foods.getActiveFoods(null);
+        assertSame(oldCategory, foods.getActiveFoods(before.categoryId()));
+        assertSame(before, foods.getFoodById(1L));
+
+        var update = new FoodRequest(newCategory, "Món đổi danh mục", null, before.price(), null, null, null);
+        foods.updateFood(1L, update);
+        assertTrue(foods.getActiveFoods(before.categoryId()).stream().noneMatch(food -> food.id() == 1L));
+        assertTrue(foods.getActiveFoods(newCategory).stream().anyMatch(food -> food.id() == 1L));
+        assertEquals("Món đổi danh mục", foods.getFoodById(1L).name());
+
+        var created = foods.createFood(new FoodRequest(newCategory, "Món mới", null, before.price(), null, 1, null));
+        assertEquals(all.size() + 1, foods.getActiveFoods(null).size());
+        foods.getFoodById(created.id());
+        foods.deleteFood(created.id());
+        assertCode("FOOD_NOT_FOUND", () -> foods.getFoodById(created.id()));
+        assertTrue(foods.getActiveFoods(newCategory).stream().noneMatch(food -> food.id().equals(created.id())));
+    }
+
+    @Test void rolledBackMenuWriteDoesNotInvalidateCommittedCache() {
+        var before = foods.getFoodById(1L);
+        transactions.executeWithoutResult(tx -> {
+            foods.updateFood(1L, new FoodRequest(before.categoryId(), "Món rollback", null,
+                    before.price(), null, null, null));
+            tx.setRollbackOnly();
+        });
+        assertSame(before, foods.getFoodById(1L));
+    }
+
+    @Test void checkoutUsesDatabaseStockAndMenuRefreshesWhenCacheExpires() {
+        var before = foods.getFoodById(1L);
+        var order = service.create(CUSTOMER, dineIn());
+        int ordered = order.items().stream().filter(item -> item.foodId() == 1L).findFirst().orElseThrow().quantity();
+
+        assertEquals(before.stockQuantity() - ordered, stock(1));
+        await().atMost(Duration.ofSeconds(6)).untilAsserted(() ->
+                assertEquals(before.stockQuantity() - ordered, foods.getFoodById(1L).stockQuantity()));
     }
 
     @Test void checkoutPersistsSnapshotsUpdatesStockAndClearsCart() {

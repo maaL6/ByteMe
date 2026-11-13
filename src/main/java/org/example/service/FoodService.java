@@ -8,6 +8,7 @@ import org.example.entity.Food;
 import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,10 @@ public class FoodService {
 
     private final FoodRepository foodRepository;
     private final CategoryRepository categoryRepository;
+    private final ApplicationEventPublisher events;
+
+    public record FoodMenuChanged(long foodId) {
+    }
 
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = "menuLists", key = "#p0 == null ? 'all' : #p0", sync = true)
@@ -72,7 +77,9 @@ public class FoodService {
                 .stockQuantity(request.stockQuantity() != null ? request.stockQuantity() : 0)
                 .status(request.status() != null ? request.status() : ACTIVE)
                 .build();
-        return FoodDto.fromEntity(foodRepository.save(food));
+        Food saved = foodRepository.save(food);
+        events.publishEvent(new FoodMenuChanged(saved.getId()));
+        return FoodDto.fromEntity(saved);
     }
 
     @Transactional
@@ -92,12 +99,14 @@ public class FoodService {
         food.setImageUrl(request.imageUrl());
         if (request.stockQuantity() != null) food.setStockQuantity(request.stockQuantity());
         if (request.status() != null) food.setStatus(request.status());
+        events.publishEvent(new FoodMenuChanged(id));
         return FoodDto.fromEntity(food);
     }
 
     @Transactional
     public void deleteFood(Long id) {
         findFood(id).setStatus("INACTIVE");
+        events.publishEvent(new FoodMenuChanged(id));
     }
 
 
