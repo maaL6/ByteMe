@@ -27,7 +27,7 @@ public class CartService {
 
     @Transactional(readOnly = true)
     public CartDto getCart(long userId) {
-        return cartRepository.findByUserId(userId)
+        return cartRepository.findWithItemsByUserId(userId)
                 .map(this::toCartDto)
                 .orElseGet(() -> new CartDto(null, userId, List.of()));
     }
