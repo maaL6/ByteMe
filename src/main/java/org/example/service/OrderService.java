@@ -5,10 +5,15 @@ import org.example.common.BusinessException;
 import org.example.dto.FoodDto;
 import org.example.dto.CreateOrderRequest;
 import org.example.dto.OrderDto;
+import org.example.dto.OrderItemDto;
 import org.example.dto.OrderPage;
+import org.example.dto.OrderReadHeader;
+import org.example.dto.OrderReadItem;
 import org.example.entity.*;
+import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
 import org.example.shared.api.Role;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +22,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -26,9 +32,13 @@ public class OrderService {
             List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING);
 
     private final OrderRepository orders;
+    private final OrderReadRepository orderReads;
     private final CartService cartService;
     private final FoodService foodService;
     private final Clock clock;
+
+    @Value("${byteme.orders.cqrs-enabled:false}")
+    private boolean cqrsEnabled;
 
     // Checkout runs atomically.
     @Transactional
@@ -81,9 +91,23 @@ public class OrderService {
         // Customers only see their own orders.
         Long ownerId = role == Role.CUSTOMER ? userId : null;
 
-        List<OrderDto> content = orders.findPage(ownerId, statuses, type, page, size).stream()
-                .map(OrderDto::fromEntity).toList();
+        List<OrderDto> content = cqrsEnabled
+                ? readProjections(ownerId, statuses, type, page, size)
+                : orders.findPage(ownerId, statuses, type, page, size).stream().map(OrderDto::fromEntity).toList();
         return new OrderPage(content, page, size, orders.countMatching(ownerId, statuses, type));
+    }
+
+    private List<OrderDto> readProjections(Long ownerId, List<OrderStatus> statuses, OrderType type, int page, int size) {
+        List<OrderReadHeader> headers = orderReads.findHeaders(ownerId, statuses, type, page, size);
+        if (headers.isEmpty()) return List.of();
+
+        var orderIds = headers.stream().map(OrderReadHeader::id).toList();
+        Map<Long, List<OrderItemDto>> items = orderReads.findItems(orderIds).stream()
+                .collect(Collectors.groupingBy(OrderReadItem::orderId,
+                        Collectors.mapping(OrderReadItem::toDto, Collectors.toUnmodifiableList())));
+        return headers.stream()
+                .map(header -> header.toDto(items.getOrDefault(header.id(), List.of())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
