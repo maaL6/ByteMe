@@ -1,5 +1,8 @@
 package org.example;
 
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,9 +23,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.example.dto.AddToCartRequest;
 import org.example.dto.FoodRequest;
+import org.example.dto.OrderPage;
 import org.example.dto.UpdateCartItemRequest;
 import org.example.service.CartService;
 import org.example.service.FoodService;
@@ -59,6 +64,7 @@ class OrderIntegrationTest {
 
     @Autowired JdbcTemplate db;
     @Autowired OrderService service;
+    @Autowired EntityManagerFactory entityManagerFactory;
     @Autowired FoodService foods;
     @Autowired CacheManager caches;
     @Autowired TransactionTemplate transactions;
@@ -117,6 +123,37 @@ class OrderIntegrationTest {
         assertEquals(before.stockQuantity() - ordered, stock(1));
         await().atMost(Duration.ofSeconds(6)).untilAsserted(() ->
                 assertEquals(before.stockQuantity() - ordered, foods.getFoodById(1L).stockQuantity()));
+    }
+
+    @Test void cqrsMatchesBatchFetchingAcrossFiltersAndKeepsQueriesBounded() {
+        db.update("UPDATE orders SET created_at = '2026-10-01 03:01:00' WHERE id IN (1001, 1002)");
+        var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        try {
+            stats.clear();
+            var batch = orderSamples();
+            assertEquals(List.of(1002L, 1001L),
+                    batch.getFirst().content().stream().limit(2).map(order -> order.id()).toList());
+            assertTrue(batch.getLast().content().isEmpty());
+            assertTrue(batch.getLast().totalElements() > 0);
+
+            ReflectionTestUtils.setField(service, "cqrsEnabled", true);
+            stats.clear();
+            assertEquals(batch, orderSamples());
+            assertEquals(14, stats.getPrepareStatementCount());
+        } finally {
+            ReflectionTestUtils.setField(service, "cqrsEnabled", false);
+            stats.setStatisticsEnabled(false);
+        }
+    }
+
+    private List<OrderPage> orderSamples() {
+        return List.of(
+                service.list(EMPLOYEE, Role.EMPLOYEE, null, null, 0, 20),
+                service.list(CUSTOMER, Role.CUSTOMER, null, null, 0, 20),
+                service.list(EMPLOYEE, Role.EMPLOYEE, OrderStatus.COMPLETED, OrderType.DELIVERY, 0, 1),
+                service.list(CUSTOMER, Role.CUSTOMER, null, OrderType.DINE_IN, 0, 1),
+                service.list(EMPLOYEE, Role.EMPLOYEE, null, null, 99, 20));
     }
 
     @Test void checkoutPersistsSnapshotsUpdatesStockAndClearsCart() {
