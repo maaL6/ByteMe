@@ -20,3 +20,9 @@ phép điều chỉnh. Kịch bản Node.js chạy mô hình tải vòng kín v�
 đang xử lý cho mỗi VU, tái sử dụng kết nối HTTP và đăng nhập trước lúc đo.
 Hai kịch bản báo P95, RPS thành công, tỷ lệ lỗi và phân bố status. Với kết
 quả tổng hợp, lấy trung vị của chỉ số từ ba lượt đã lưu.
+
+Thử nghiệm FULLTEXT tạo một bảng sao tách biệt trong DB benchmark, ghi số
+kết quả và kế hoạch thực thi của từng truy vấn, rồi dọn bảng sao. Chạy
+`MYSQL_PWD=<mật-khẩu-db-thử> python3 benchmarks/read-perf/search-comparison.py`.
+Tùy chỉnh kết nối bằng `BYTEME_DB_HOST`, `BYTEME_DB_PORT`, `BYTEME_DB_USER`
+và `BYTEME_DB_NAME`. API chính tiếp tục dùng LIKE.
