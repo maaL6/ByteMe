@@ -26,3 +26,17 @@ kết quả và kế hoạch thực thi của từng truy vấn, rồi dọn b�
 `MYSQL_PWD=<mật-khẩu-db-thử> python3 benchmarks/read-perf/search-comparison.py`.
 Tùy chỉnh kết nối bằng `BYTEME_DB_HOST`, `BYTEME_DB_PORT`, `BYTEME_DB_USER`
 và `BYTEME_DB_NAME`. API chính tiếp tục dùng LIKE.
+
+## Đổi cấu hình cho phép đo Kaggle
+
+Với cùng JAR và database, dùng `BYTEME_ORDERS_CQRS_ENABLED=true` để bật mô
+hình đọc riêng. Tắt flag để dùng Batch Fetching. Để cô lập hiệu ứng runtime,
+đổi riêng `SPRING_THREADS_VIRTUAL_ENABLED` khi pool ở 50, sau đó giữ chế độ
+thread đã chọn và đo các mức `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE`
+10, 20 và 50. Giữ `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=10` cho phép đo này.
+
+Script `bash benchmarks/read-perf/run-application.sh` dùng các biến tương
+tự và chạy JAR với heap 512 MiB–2 GiB trên localhost. Đây là tham số của
+script benchmark. Ứng dụng chạy thông thường dùng cấu hình runtime hiện có.
+`order-plans.sql` chạy `EXPLAIN ANALYZE` có và không có hai index mới trên
+cùng database để đối chiếu kế hoạch truy vấn.
