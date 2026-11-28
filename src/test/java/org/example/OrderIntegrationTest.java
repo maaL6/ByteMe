@@ -148,6 +148,21 @@ class OrderIntegrationTest {
         }
     }
 
+    @Test void employeeQueueCountsOnlyMatchingStatusesWithAndWithoutTypeFilter() {
+        db.update("UPDATE orders SET status = 'LEGACY' WHERE id = 1005");
+
+        var all = service.list(EMPLOYEE, Role.EMPLOYEE, null, null, 0, 2);
+        var delivery = service.list(EMPLOYEE, Role.EMPLOYEE, null, OrderType.DELIVERY, 0, 2);
+        var dineIn = service.list(EMPLOYEE, Role.EMPLOYEE, null, OrderType.DINE_IN, 1, 2);
+        var completed = service.list(EMPLOYEE, Role.EMPLOYEE, OrderStatus.COMPLETED, null, 0, 2);
+        assertEquals(List.of(1008L, 1001L), all.content().stream().map(order -> order.id()).toList());
+        assertEquals(5, all.totalElements());
+        assertEquals(3, delivery.totalElements());
+        assertTrue(dineIn.content().isEmpty());
+        assertEquals(2, dineIn.totalElements());
+        assertEquals(1, completed.totalElements());
+    }
+
     @Test void readCartFetchesItemsAndFoodInTwoStatements() {
         var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         stats.setStatisticsEnabled(true);

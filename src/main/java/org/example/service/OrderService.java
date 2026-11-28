@@ -31,6 +31,10 @@ public class OrderService {
     private static final List<OrderStatus> EMPLOYEE_QUEUE =
             List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING);
 
+    private static final String EMPLOYEE_QUEUE_JSON = EMPLOYEE_QUEUE.stream()
+            .map(OrderStatus::name)
+            .collect(Collectors.joining("\",\"", "[\"", "\"]"));
+
     private final OrderRepository orders;
     private final OrderReadRepository orderReads;
     private final CartService cartService;
@@ -94,7 +98,10 @@ public class OrderService {
         List<OrderDto> content = cqrsEnabled
                 ? readProjections(ownerId, statuses, type, page, size)
                 : orders.findPage(ownerId, statuses, type, page, size).stream().map(OrderDto::fromEntity).toList();
-        return new OrderPage(content, page, size, orders.countMatching(ownerId, statuses, type));
+        long total = role == Role.EMPLOYEE && status == null
+                ? orders.countEmployeeQueue(EMPLOYEE_QUEUE_JSON, type == null ? null : type.name())
+                : orders.countMatching(ownerId, statuses, type);
+        return new OrderPage(content, page, size, total);
     }
 
     private List<OrderDto> readProjections(Long ownerId, List<OrderStatus> statuses, OrderType type, int page, int size) {

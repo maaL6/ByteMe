@@ -56,6 +56,26 @@ riêng trên Kaggle. Bản Studio dùng Batch Fetching, platform threads và
 Hikari tối đa 50 kết nối. Cấu hình ứng dụng thông thường giữ các giá trị
 runtime hiện có.
 
+## Tối ưu hàng đợi nhân viên
+
+Index `(created_at, id, status, order_type)` cho phép MySQL đọc theo thứ
+tự mới nhất khi hàng đợi lọc nhiều trạng thái. Truy vấn vẫn lọc cùng
+phạm vi dữ liệu và giữ `ORDER BY created_at DESC, id DESC`. Áp dụng
+[V4](../../src/main/resources/db/migration/V4__phase2_employee_queue_index.sql)
+cho database hiện có sau các migration chỉ mục trước đó.
+
+Để giữ `totalElements` chính xác, hàng đợi mặc định chuyển tập trạng
+thái đang xử lý thành bốn hàng qua `JSON_TABLE` rồi tra cứu từng trạng
+thái bằng phép bằng. `STRAIGHT_JOIN` giữ tập nhỏ làm đầu vào của phép
+tra cứu. Index `(status, order_type)` hỗ trợ truy vấn có lọc loại đơn.
+Cả Batch Fetching và CQRS dùng chung câu đếm. Yêu cầu chỉ định trạng
+thái và danh sách của khách tiếp tục dùng truy vấn đếm hiện có.
+
+Đo thử trên hai phân bố dữ liệu cho thấy phép đếm phần bù chậm hơn khi
+phần lớn đơn đã hoàn thành. Phương án tra cứu theo từng trạng thái
+giảm thời gian đếm ở cả hai phân bố đã thử. Hai index bổ sung cần
+được MySQL duy trì khi ghi đơn. [Kết quả SQL và tải 500 VU](../../benchmarks/results/phase2-employee-queue/README.md)
+
 ## Tài liệu thiết kế
 
 - [Cache-Aside](https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside)

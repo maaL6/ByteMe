@@ -98,6 +98,8 @@ CREATE TABLE IF NOT EXISTS `orders` (
     `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),
+    KEY `ix_orders_queue_created` (`created_at`, `id`, `status`, `order_type`),
+    KEY `ix_orders_status_type` (`status`, `order_type`),
     KEY `ix_orders_status_created_id` (`status`, `created_at`, `id`),
     KEY `ix_orders_user_created` (`user_id`, `created_at`),
     CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
