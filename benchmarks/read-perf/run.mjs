@@ -1,11 +1,13 @@
 import http from 'node:http';
 import { monitorEventLoopDelay, performance } from 'node:perf_hooks';
+import { setTimeout as wait } from 'node:timers/promises';
 
 const baseUrl = new URL(process.env.BYTEME_BASE_URL ?? 'http://127.0.0.1:18080');
 const levels = (process.env.BYTEME_VUS ?? '50,200,500').split(',').map(Number);
 const repeats = Number(process.env.BYTEME_REPEATS ?? 3);
 const warmSeconds = Number(process.env.BYTEME_WARM_SECONDS ?? 5);
 const durationSeconds = Number(process.env.BYTEME_DURATION_SECONDS ?? 15);
+const cooldownSeconds = Number(process.env.BYTEME_COOLDOWN_SECONDS ?? 0);
 const scenarios = (process.env.BYTEME_SCENARIOS ?? 'browse,employee-queue').split(',');
 const keywords = ['phở', 'bún', 'cơm', 'gỏi', 'bánh', 'chè', 'súp', 'cháo', 'trà', 'cà phê'];
 
@@ -95,7 +97,10 @@ async function run(scenario, vus, repeat, token) {
 }
 
 if (baseUrl.protocol !== 'http:' || !levels.every(vus => Number.isInteger(vus) && vus > 0)
-    || !Number.isInteger(repeats) || repeats < 1 || !(durationSeconds > 0) || !(warmSeconds >= 0)
+    || !Number.isInteger(repeats) || repeats < 1
+    || !Number.isFinite(durationSeconds) || durationSeconds <= 0
+    || !Number.isFinite(warmSeconds) || warmSeconds < 0
+    || !Number.isFinite(cooldownSeconds) || cooldownSeconds < 0
     || !scenarios.every(scenario => ['browse', 'employee-queue'].includes(scenario))) {
     throw new Error('Invalid benchmark settings');
 }
@@ -108,6 +113,7 @@ tokenAgent.destroy();
 if (login.status !== 200) throw new Error(`Seed employee login failed: ${login.status}`);
 const { accessToken: token } = JSON.parse(login.text);
 if (!token) throw new Error('Missing benchmark employee token');
+let runsRemaining = levels.length * repeats * scenarios.length;
 for (const vus of levels) {
     for (let repeat = 1; repeat <= repeats; repeat++) {
         const order = repeat % 2 ? scenarios : scenarios.slice().reverse();
@@ -115,6 +121,7 @@ for (const vus of levels) {
             const result = await run(scenario, vus, repeat, token);
             process.stdout.write(JSON.stringify(result) + '\n');
             process.stderr.write(`${scenario}, ${vus} VU, repeat ${repeat}: P95 ${result.all.p95Ms} ms\n`);
+            if (--runsRemaining && cooldownSeconds) await wait(cooldownSeconds * 1000);
         }
     }
 }

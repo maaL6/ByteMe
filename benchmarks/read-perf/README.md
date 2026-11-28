@@ -3,7 +3,8 @@
 Baseline chính thức vẫn ở [Kaggle](../../kaggle/results/phase1-baseline/README.md).
 Kịch bản ở đây đo ứng dụng sau khi tích hợp Cache-Aside và phương án đọc đơn
 được chọn. Kết quả cục bộ mô tả năng lực trên máy chạy, với ứng dụng, MySQL
-và trình phát tải cùng chia sẻ tài nguyên.
+và trình phát tải cùng chia sẻ tài nguyên. Bộ chạy cố định logging ở chế
+độ thông thường để biến DEBUG của môi trường không ảnh hưởng phép đo.
 
 Khởi tạo một database benchmark bằng schema và seed của cùng bản JAR, rồi
 nạp thêm `python3 benchmarks/read-perf/seed.py` qua MySQL client. Seed bổ sung
@@ -15,8 +16,10 @@ BYTEME_BASE_URL=http://127.0.0.1:18080 node benchmarks/read-perf/run.mjs > local
 
 Mỗi kịch bản chạy ở 50, 200 và 500 VU, ba lần mỗi mức. Mỗi lượt làm nóng
 5 giây rồi gửi tải trong 15 giây. Biến `BYTEME_VUS`, `BYTEME_REPEATS`,
-`BYTEME_WARM_SECONDS`, `BYTEME_DURATION_SECONDS` và `BYTEME_SCENARIOS` cho
-phép điều chỉnh. Kịch bản Node.js chạy mô hình tải vòng kín với một request
+`BYTEME_WARM_SECONDS`, `BYTEME_DURATION_SECONDS`, `BYTEME_COOLDOWN_SECONDS`
+và `BYTEME_SCENARIOS` cho phép điều chỉnh. Để đo một kịch bản độc lập ở
+500 VU, đặt `BYTEME_SCENARIOS=browse BYTEME_VUS=500 BYTEME_COOLDOWN_SECONDS=15`.
+Dùng ứng dụng khởi động mới khi chuyển sang `employee-queue`. Kịch bản Node.js chạy mô hình tải vòng kín với một request
 đang xử lý cho mỗi VU, tái sử dụng kết nối HTTP và đăng nhập trước lúc đo.
 Hai kịch bản báo P95, RPS thành công, tỷ lệ lỗi và phân bố status. Với kết
 quả tổng hợp, lấy trung vị của chỉ số từ ba lượt đã lưu.
@@ -38,5 +41,5 @@ thread đã chọn và đo các mức `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZ
 Script `bash benchmarks/read-perf/run-application.sh` dùng các biến tương
 tự và chạy JAR với heap 512 MiB–2 GiB trên localhost. Đây là tham số của
 script benchmark. Ứng dụng chạy thông thường dùng cấu hình runtime hiện có.
-`order-plans.sql` chạy `EXPLAIN ANALYZE` có và không có hai index mới trên
-cùng database để đối chiếu kế hoạch truy vấn.
+`order-plans.sql` chạy `EXPLAIN ANALYZE` trên cùng dữ liệu, với bảng tạm
+đại diện cho index pha 1 và bảng đang có hai index mới.

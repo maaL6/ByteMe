@@ -16,4 +16,4 @@ export BYTEME_ORDERS_CQRS_ENABLED="${BYTEME_ORDERS_CQRS_ENABLED:-false}"
 
 # Keep heap and bind address identical across runs.
 exec java -Xms512m -Xmx2g -jar "${BYTEME_BENCH_JAR:-target/application.jar}" \
-    --server.address=127.0.0.1
+    --server.address=127.0.0.1 --debug=false --trace=false

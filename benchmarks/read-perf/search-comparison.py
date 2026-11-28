@@ -6,23 +6,27 @@ import subprocess
 import uuid
 
 
-CASES = (("phở", None), ("PHỞ", 1), ("bún", None), ("cà phê", 3),
+CASES = (("phở", None), ("PHỞ", 1), ("bún", None), ("cà phê", 2),
          ("ở", None), ("%", None), ("_", None), ("!", None), ("món thử", 2))
 
 
 def mysql(statement):
-    return subprocess.run(
+    process = subprocess.run(
         ["mysql", "--protocol=tcp", "--batch", "--skip-column-names", "--raw",
+         "--default-character-set=utf8mb4",
          "-h", os.environ.get("BYTEME_DB_HOST", "127.0.0.1"),
          "-P", os.environ.get("BYTEME_DB_PORT", "13306"),
          "-u", os.environ.get("BYTEME_DB_USER", "byteme_perf"),
          os.environ.get("BYTEME_DB_NAME", "byteme_perf")],
-        input=statement, text=True, capture_output=True, check=True,
-    ).stdout
+        input=statement, text=True, capture_output=True,
+    )
+    if process.returncode:
+        raise RuntimeError(process.stderr.strip())
+    return process.stdout
 
 
 def utf8(text):
-    return f"CONVERT(0x{text.encode('utf-8').hex()} USING utf8mb4)"
+    return f"CONVERT(0x{text.encode('utf-8').hex()} USING utf8mb4) COLLATE utf8mb4_0900_as_ci"
 
 
 def compare(table, keyword, category_id):
@@ -58,6 +62,8 @@ def main():
     mysql(f"CREATE TABLE {table} LIKE foods")
     try:
         mysql(f"INSERT INTO {table} SELECT * FROM foods; "
+              f"INSERT INTO {table} (category_id, name, description, price) "
+              "VALUES (1, 'Món 100%', 'mô_tả!', 10000); "
               f"ALTER TABLE {table} ADD FULLTEXT INDEX ft_bench_food (name, description) WITH PARSER ngram;")
         for keyword, category_id in CASES:
             print(json.dumps(compare(table, keyword, category_id), ensure_ascii=False))

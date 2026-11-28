@@ -140,9 +140,22 @@ class OrderIntegrationTest {
             ReflectionTestUtils.setField(service, "cqrsEnabled", true);
             stats.clear();
             assertEquals(batch, orderSamples());
-            assertEquals(14, stats.getPrepareStatementCount());
+            long expectedQueries = batch.stream().mapToInt(page -> page.content().isEmpty() ? 2 : 3).sum();
+            assertEquals(expectedQueries, stats.getPrepareStatementCount());
         } finally {
             ReflectionTestUtils.setField(service, "cqrsEnabled", false);
+            stats.setStatisticsEnabled(false);
+        }
+    }
+
+    @Test void readCartFetchesItemsAndFoodInTwoStatements() {
+        var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        try {
+            stats.clear();
+            assertEquals(3, carts.getCart(CUSTOMER).items().size());
+            assertEquals(2, stats.getPrepareStatementCount());
+        } finally {
             stats.setStatisticsEnabled(false);
         }
     }
