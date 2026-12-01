@@ -14,6 +14,24 @@ spring:
       timeout: 500ms
       repositories:
         enabled: false
+  rabbitmq:
+    username: ${RABBITMQ_USERNAME:byteme}
+    password: ${RABBITMQ_PASSWORD:local-development-only}
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 1
+        concurrency: ${FLASH_SALE_WORKERS:2}
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 500ms
+          multiplier: 2
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -54,3 +72,8 @@ springdoc:
     # Swagger UI đọc OpenAPI viết tay thay vì tài liệu sinh tự động.
     url: /openapi.yaml
     disable-swagger-default-url: true
+
+management:
+  health:
+    rabbit:
+      enabled: false

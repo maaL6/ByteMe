@@ -4,3 +4,7 @@ spring:
     type: none
   jpa:
     show-sql: false
+
+byteme:
+  flash-sale:
+    messaging-enabled: false

@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,6 +25,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -54,8 +56,37 @@ public class OrderService {
         Map<Long, Integer> cart = cartService.getItemsForCheckout(customerId);
         if (cart.isEmpty()) throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
 
+        Order order = newOrder(customerId, input);
+        // Trừ kho theo thứ tự mã món tăng dần và flush ngay sau mỗi món:
+        // transaction giữ khóa X trên foods trước khi chèn order_items -> tránh deadlock
+        // khi nhiều checkout cùng một món; kiểm tra tồn kho trong khoá -> không bán vượt kho.
+        // Danh sách dòng đơn vẫn ghi theo thứ tự giỏ hàng (snapshot tên/giá lúc đặt).
+        Map<Long, FoodDto> reserved = new LinkedHashMap<>();
+        cart.entrySet().stream()
+                .sorted(Comparator.comparing(Map.Entry::getKey))
+                .forEach(entry -> reserved.put(entry.getKey(), foodService.reserveStock(entry.getKey(), entry.getValue())));
+        cart.forEach((foodId, quantity) -> {
+            FoodDto food = reserved.get(foodId);
+            addItem(order, food, food.price(), quantity);
+        });
+        Order saved = orders.save(order);
+        // Clear the cart after saving.
+        cartService.clearCart(customerId);
+        return OrderDto.fromEntity(saved);
+    }
+
+    @Transactional
+    public Optional<Long> createFlashSaleOrder(long customerId, CreateOrderRequest input, long foodId, BigDecimal salePrice) {
+        return foodService.reserveFlashSalePortion(foodId).map(food -> {
+            Order order = newOrder(customerId, input);
+            addItem(order, food, salePrice, 1);
+            return orders.save(order).getId();
+        });
+    }
+
+    private Order newOrder(long customerId, CreateOrderRequest input) {
         Instant now = now();
-        Order order = Order.builder()
+        return Order.builder()
                 .userId(customerId)
                 .orderType(input.orderType())
                 .status(OrderStatus.PENDING)
@@ -68,28 +99,16 @@ public class OrderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        // Trừ kho theo thứ tự mã món tăng dần và flush ngay sau mỗi món:
-        // transaction giữ khóa X trên foods trước khi chèn order_items -> tránh deadlock
-        // khi nhiều checkout cùng một món; kiểm tra tồn kho trong khoá -> không bán vượt kho.
-        // Danh sách dòng đơn vẫn ghi theo thứ tự giỏ hàng (snapshot tên/giá lúc đặt).
-        Map<Long, FoodDto> reserved = new LinkedHashMap<>();
-        cart.entrySet().stream()
-                .sorted(Comparator.comparing(Map.Entry::getKey))
-                .forEach(entry -> reserved.put(entry.getKey(), foodService.reserveStock(entry.getKey(), entry.getValue())));
-        cart.forEach((foodId, quantity) -> {
-            FoodDto food = reserved.get(foodId);
-            order.getItems().add(OrderItem.builder()
-                    .order(order)
-                    .foodId(foodId)
-                    .foodName(food.name())
-                    .unitPrice(food.price())
-                    .quantity(quantity)
-                    .build());
-        });
-        Order saved = orders.save(order);
-        // Clear the cart after saving.
-        cartService.clearCart(customerId);
-        return OrderDto.fromEntity(saved);
+    }
+
+    private static void addItem(Order order, FoodDto food, BigDecimal price, int quantity) {
+        order.getItems().add(OrderItem.builder()
+                .order(order)
+                .foodId(food.id())
+                .foodName(food.name())
+                .unitPrice(price)
+                .quantity(quantity)
+                .build());
     }
 
     @Transactional(readOnly = true)
@@ -201,7 +220,7 @@ public class OrderService {
     }
 
     // Validate fields for each order type.
-    private static CreateOrderRequest applyOrderTypeRules(CreateOrderRequest input) {
+    static CreateOrderRequest applyOrderTypeRules(CreateOrderRequest input) {
         String note = trimToNull(input.note());
         if (input.orderType() == OrderType.DINE_IN) {
             if (input.recipientName() != null || input.shippingPhone() != null || input.shippingAddress() != null

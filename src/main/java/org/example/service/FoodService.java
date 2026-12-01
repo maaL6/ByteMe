@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -135,6 +136,17 @@ public class FoodService {
         if (food.getStockQuantity() < quantity) {
             throw BusinessException.conflict("INSUFFICIENT_STOCK", "Món \"" + food.getName() + "\" không đủ tồn kho.");
         }
+        return deductStock(food, quantity);
+    }
+
+    @Transactional
+    public Optional<FoodDto> reserveFlashSalePortion(long foodId) {
+        return foodRepository.findByIdForUpdate(foodId)
+                .filter(food -> ACTIVE.equals(food.getStatus()) && food.getStockQuantity() > 0)
+                .map(food -> deductStock(food, 1));
+    }
+
+    private FoodDto deductStock(Food food, int quantity) {
         food.setStockQuantity(food.getStockQuantity() - quantity);
         foodRepository.saveChanges(food); // flush ngay: trừ kho ghi vào CSDL trước khi chèn dòng đơn
         return FoodDto.fromEntity(food);
