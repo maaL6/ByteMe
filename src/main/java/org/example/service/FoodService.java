@@ -115,12 +115,16 @@ public class FoodService {
 
     @Transactional
     public FoodDto reserveStock(long id, int quantity) {
-        Food food = findFood(id);
+        // Đọc món khử khóa X: nhiều transaction cùng trừ kho một món được tuần tự hóa;
+        // khóa được giữ đến khi commit, nên chèn order_items sau này không gây deadlock.
+        Food food = foodRepository.findByIdForUpdate(id)
+                .orElseThrow(FoodService::foodNotFound);
         requireActive(food);
         if (food.getStockQuantity() < quantity) {
             throw BusinessException.conflict("INSUFFICIENT_STOCK", "Món \"" + food.getName() + "\" không đủ tồn kho.");
         }
         food.setStockQuantity(food.getStockQuantity() - quantity);
+        foodRepository.saveChanges(food); // flush ngay: trừ kho ghi vào CSDL trước khi chèn dòng đơn
         return FoodDto.fromEntity(food);
     }
 

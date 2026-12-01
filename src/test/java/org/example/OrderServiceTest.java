@@ -37,6 +37,8 @@ class OrderServiceTest {
         carts = mock(CartService.class);
         foods = mock(FoodService.class);
         service = new OrderService(orders, carts, foods, Clock.fixed(NOW, ZoneOffset.UTC));
+        // Hủy có điều kiện: một transaction thành công, các yêu cầu cùng đơn sau đó nhận 409.
+        when(orders.cancelIf(anyLong(), any(), any(), any(), anySet())).thenReturn(1);
     }
 
     static CreateOrderRequest dineIn() {
@@ -95,8 +97,9 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("155000.00"), result.totalAmount());
         var sequence = inOrder(carts, foods, orders);
         sequence.verify(carts).getItemsForCheckout(4);
-        sequence.verify(foods).reserveStock(5, 1);
+        // Trừ kho theo thứ tự mã món tăng dần (1 trước 5) để khóa không deadlock.
         sequence.verify(foods).reserveStock(1, 2);
+        sequence.verify(foods).reserveStock(5, 1);
         sequence.verify(orders).save(any());
         sequence.verify(carts).clearCart(4);
     }
