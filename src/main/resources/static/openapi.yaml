@@ -3,10 +3,10 @@ info:
   title: ByteMe API
   version: 1.0.0
   description: |-
-    Đặc tả Auth, Food, Cart và Order theo controller, DTO, service, repository,
+    Đặc tả Auth, Food, Cart, Order và Flash Sale theo controller, DTO, service, repository,
     SecurityConfiguration, AuthJsonAdvice và GlobalErrors trong mã nguồn.
 
-    Quyền theo đúng role, không có kế thừa: ADMIN chỉ quản lý món, không được dùng
+    Quyền theo đúng role, không có kế thừa: ADMIN quản lý món và đợt flash sale, không được dùng
     Cart/Order; EMPLOYEE không được dùng Cart hoặc tạo/hủy đơn qua route CUSTOMER.
     Cart/Order cần JWT có sub parse được thành số nguyên int64 > 0; sai sub trả
     403 FORBIDDEN. Bước này chỉ kiểm tra dạng ID, không truy vấn tài khoản.
@@ -42,6 +42,8 @@ tags:
     description: Giỏ hàng của CUSTOMER hiện tại.
   - name: Order
     description: Tạo, đọc và chuyển trạng thái đơn hàng.
+  - name: Flash Sale
+    description: Tạo đợt giảm giá theo món và đặt một suất qua hàng đợi.
 paths:
   /api/auth/register:
     post:
@@ -402,6 +404,147 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/flash-sales:
+    get:
+      tags: [Flash Sale]
+      operationId: listActiveFlashSales
+      summary: Xem các đợt flash sale đang mở
+      description: Số suất còn lại là số tại thời điểm đọc. Kết quả mua được xác định khi worker xử lý.
+      security: []
+      responses:
+        '200':
+          description: Các đợt sale trong khung giờ của món đang kinh doanh.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FlashSale'
+    post:
+      tags: [Flash Sale]
+      operationId: createFlashSale
+      summary: Tạo flash sale cho một món
+      description: Chỉ ADMIN. Giá sale thấp hơn giá hiện tại. Kết thúc sau thời điểm bắt đầu và thời điểm hiện tại.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlashSaleSpec'
+      responses:
+        '201':
+          description: Đã tạo chương trình flash sale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSale'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/flash-sales/{saleId}/order-requests:
+    post:
+      tags: [Flash Sale]
+      operationId: submitFlashSaleOrder
+      summary: Gửi yêu cầu mua một suất flash sale
+      description: >-
+        Chỉ CUSTOMER. Chấp nhận yêu cầu từ startsAt đến trước endsAt. Worker có thể
+        hoàn tất sau endsAt. Cùng khách, sale, Idempotency-Key và thông tin nhận món
+        sẽ trả yêu cầu cũ. Đổi thông tin với cùng khóa trả 409 IDEMPOTENCY_KEY_REUSED.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: saleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: '^[!-~]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '200':
+          description: Kết quả yêu cầu đã xử lý khi gửi lại với cùng khóa.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSaleOrderResult'
+        '202':
+          description: Yêu cầu đã lưu và đang chờ xử lý. Dùng Location để đọc kết quả.
+          headers:
+            Location:
+              schema:
+                type: string
+            Retry-After:
+              schema:
+                type: integer
+                example: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSaleOrderResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/flash-sale-order-requests/{id}:
+    get:
+      tags: [Flash Sale]
+      operationId: getFlashSaleOrderResult
+      summary: Xem kết quả mua flash sale
+      description: Chỉ CUSTOMER sở hữu yêu cầu. Phản hồi chưa xử lý có trạng thái PENDING.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Trạng thái hiện tại của yêu cầu mua.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSaleOrderResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/orders:
     post:
       tags: [Order]
@@ -1078,6 +1221,68 @@ components:
           format: int32
           minimum: 1
           maximum: 2147483647
+    FlashSaleSpec:
+      type: object
+      required: [foodId, salePrice, quota, startsAt, endsAt]
+      properties:
+        foodId:
+          type: integer
+          format: int64
+          minimum: 1
+        salePrice:
+          type: number
+          minimum: 0.01
+          maximum: 9999999999999.99
+          multipleOf: 0.01
+        quota:
+          type: integer
+          format: int32
+          minimum: 1
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+    FlashSale:
+      allOf:
+        - $ref: '#/components/schemas/FlashSaleSpec'
+        - type: object
+          required: [id, remaining]
+          properties:
+            id:
+              type: string
+              format: uuid
+            remaining:
+              type: integer
+              format: int32
+              minimum: 0
+    FlashSaleOrderResult:
+      type: object
+      required: [id, saleId, receivedAt, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        saleId:
+          type: string
+          format: uuid
+        receivedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [PENDING, SUCCEEDED, REJECTED]
+        orderId:
+          type: integer
+          format: int64
+          nullable: true
+          description: ID đơn hàng khi status là SUCCEEDED.
+        rejectionCode:
+          type: string
+          nullable: true
+          enum: [SOLD_OUT, FOOD_UNAVAILABLE, null]
+          description: Lý do từ chối khi status là REJECTED.
     CreateOrderRequest:
       description: >-
         DINE_IN bắt buộc tableNumber không rỗng sau trim, chỉ CASH/BANK_TRANSFER;

@@ -20,6 +20,11 @@ erDiagram
     foods ||--o{ cart_items : selected
     orders ||--o{ order_items : contains
     foods ||--o{ order_items : references
+    foods ||--o{ flash_sales : discounted
+    flash_sales ||--o{ flash_sale_order_requests : receives
+    users ||--o{ flash_sale_order_requests : submits
+    orders o|--o| flash_sale_order_requests : fulfills
+    flash_sale_order_requests ||--o| flash_sale_outbox : enqueues
 ```
 
 FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ phải có ít nhất một
@@ -34,6 +39,9 @@ FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ ph�
 | `cart_items` | FK giỏ (xóa giỏ cascade)/món; số lượng; unique `(cart_id, food_id)` |
 | `orders` | FK chủ đơn/người xác nhận; loại đơn, thông tin bàn/giao hàng, phương thức, trạng thái và thời gian |
 | `order_items` | FK đơn/món; snapshot tên, đơn giá, số lượng; unique `(order_id, food_id)` |
+| `flash_sales` | FK món; giá theo đợt, quota ban đầu, quota còn lại, khung giờ UTC |
+| `flash_sale_order_requests` | FK đợt sale/khách/đơn; unique `(sale_id, user_id, idempotency_key)` và unique `order_id`; thông tin nhận món, trạng thái và lý do từ chối |
+| `flash_sale_outbox` | Một bản ghi chờ phát trên mỗi yêu cầu; xóa sau khi RabbitMQ xác nhận đã nhận thông điệp |
 
 Định nghĩa đầy đủ: [schema.sql](../src/main/resources/db/schema.sql).
 
@@ -48,7 +56,7 @@ FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ ph�
 - `stock_quantity` là số suất còn có thể đặt, do Admin cập nhật. `ACTIVE` nhưng
   tồn kho bằng 0 nghĩa là đang bán nhưng hết suất. Thêm vào giỏ chưa giữ hàng;
   checkout trừ kho, hủy hợp lệ hoàn kho.
-- Tiền dùng `DECIMAL(15,2)` và Java `BigDecimal`. Chưa có phí, thuế hoặc giảm giá.
+- Tiền dùng `DECIMAL(15,2)` và Java `BigDecimal`. Đơn flash sale chụp giá theo chương trình. Tổng giá trị đơn chưa có phí hoặc thuế.
 - Không lưu tổng riêng trong `orders`. Tổng đơn tính từ snapshot chi tiết
   (`unit_price * quantity`), không lấy giá hiện tại trong `foods`; API trả
   `OrderDto.totalAmount`.
