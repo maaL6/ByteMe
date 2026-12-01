@@ -1,4 +1,6 @@
 # Connection values are supplied by Testcontainers via DynamicPropertySource.
 spring:
+  cache:
+    type: none
   jpa:
     show-sql: false

@@ -15,16 +15,17 @@ dùng để mô tả hiện trạng của lần chạy cũ.
 
 ## Cache-Aside cho thực đơn
 
-Dùng Caffeine cục bộ cho danh sách theo danh mục và chi tiết theo mã món.
-Cache miss tải từ MySQL, giữ kết quả trong 3 giây. Spring gom các lần tải
-đồng thời cùng khóa trong một instance. Một thay đổi của Admin có thể đổi
-cả danh mục và trạng thái bán, nên sau commit ứng dụng xóa cache chi tiết
-liên quan và tất cả cache danh sách. Rollback giữ cache đã có. Tồn kho hiển
-thị được phép trễ trong thời gian TTL. Checkout vẫn xác thực tồn kho từ
-MySQL trước khi ghi đơn.
+Các instance dùng chung Redis cho danh sách theo danh mục và chi tiết
+theo mã món. Cache miss tải từ MySQL và lưu kết quả trong 3 giây. Redis
+lưu JSON theo kiểu DTO và dùng prefix riêng cho thực đơn ByteMe. Khi
+Admin thay đổi món, listener sau commit xóa chi tiết liên quan và toàn bộ
+cache danh sách vì danh mục hoặc trạng thái bán có thể đổi. Redis quét
+các khóa của cache danh sách theo từng nhóm để xóa. Rollback giữ cache
+đã có. Nếu Redis gặp lỗi, backend ghi cảnh báo và phục vụ thực đơn từ
+MySQL. Checkout xác thực tồn kho trực tiếp từ MySQL.
 
-Cache cục bộ phù hợp với cấu hình benchmark một instance. Nếu mở rộng nhiều
-instance, việc đồng bộ xóa cache giữa các instance cần được đánh giá lại.
+Các số tải Studio đã lưu trước khi chuyển sang Redis dùng Caffeine trên
+một instance. Chúng là kết quả của cấu hình cũ.
 
 ## Batch Fetching và CQRS dùng chung MySQL
 

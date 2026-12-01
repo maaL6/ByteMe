@@ -4,10 +4,16 @@ spring:
   autoconfigure:
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   cache:
-    type: caffeine
-    cache-names: [menuLists, menuDetails]
-    caffeine:
-      spec: maximumSize=4096,expireAfterWrite=3s,recordStats
+    type: redis
+    redis:
+      time-to-live: 3s
+      key-prefix: "byteme:menu:v1:"
+  data:
+    redis:
+      connect-timeout: 500ms
+      timeout: 500ms
+      repositories:
+        enabled: false
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}

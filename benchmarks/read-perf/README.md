@@ -8,7 +8,9 @@ và trình phát tải cùng chia sẻ tài nguyên. Bộ chạy cố định lo
 
 Khởi tạo một database benchmark bằng schema và seed của cùng bản JAR, rồi
 nạp thêm `python3 benchmarks/read-perf/seed.py` qua MySQL client. Seed bổ sung
-dữ liệu để đạt 1.000 món, 5.000 người dùng và 50.000 đơn. Chạy ứng dụng và đo:
+dữ liệu để đạt 1.000 món, 5.000 người dùng và 50.000 đơn. Bản dùng Redis
+cần một instance Redis cho cache, mặc định tại `localhost:6379`. Chạy ứng
+dụng và đo:
 
 ```sh
 BYTEME_BASE_URL=http://127.0.0.1:18080 node benchmarks/read-perf/run.mjs > local-results.jsonl

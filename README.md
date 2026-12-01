@@ -2,7 +2,7 @@
 
 Backend REST API đặt món cho nhà hàng phục vụ một cơ sở duy nhất, hỗ trợ ăn tại chỗ (`DINE_IN`) và giao hàng tận nơi (`DELIVERY`).
 
-- **Ngôn ngữ & Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4, Spring Data JPA, Spring Security (JWT RS256).
+- **Ngôn ngữ & Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4, Spring Data JPA, Spring Security (JWT RS256), Redis cho cache thực đơn.
 - **Tài liệu API:**
   - Swagger UI: http://localhost:8080/swagger-ui/index.html
   - Đặc tả OpenAPI 3.0: http://localhost:8080/openapi.yaml
@@ -76,7 +76,7 @@ python3 -m venv .venv
 # Chuẩn bị bản sao khóa phân quyền cho container Docker
 python scripts/prepare-docker-keys.py
 
-# Khởi chạy MySQL và Backend
+# Khởi chạy MySQL, Redis và backend
 docker compose up --build -d
 
 # Nạp dữ liệu mẫu vào MySQL (chạy một lần)
@@ -84,9 +84,9 @@ docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYS
 ```
 
 #### Cách 2: Chạy trực tiếp trên máy host (Local JVM)
-1. Chạy riêng container MySQL:
+1. Chạy các container MySQL và Redis:
    ```sh
-   docker compose up mysql -d
+   docker compose up mysql redis -d
    ```
 2. Khởi chạy backend qua Maven Wrapper:
    - **Linux / macOS**:
@@ -97,6 +97,10 @@ docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYS
      ```powershell
      $env:DB_URL="jdbc:mysql://localhost:3306/starter"; $env:DB_USERNAME="starter"; $env:DB_PASSWORD="local-development-only"; .\mvnw.cmd spring-boot:run
      ```
+
+Khi chạy trên máy host, backend mặc định kết nối Redis qua `localhost:6379`.
+Nếu đổi cổng publish `REDIS_PORT` trong Compose, đặt `SPRING_DATA_REDIS_PORT`
+tương ứng cho JVM. Các backend cùng môi trường dùng chung Redis và cache prefix.
 
 ### Bước 3: Tài khoản thử nghiệm (Seed Accounts)
 Sau khi nạp `seed.sql`, hệ thống có sẵn các tài khoản với mật khẩu chung là **`ByteMeDemo!2026`**:

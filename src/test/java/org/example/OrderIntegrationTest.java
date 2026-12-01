@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
@@ -36,6 +37,7 @@ import org.example.dto.CreateOrderRequest;
 import org.example.entity.*;
 import org.example.service.OrderService;
 import org.example.shared.api.Role;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -54,11 +56,16 @@ import static org.mockito.Mockito.*;
 class OrderIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
             .withDatabaseName("order_integration").withInitScript("db/schema.sql");
+    @Container static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4-alpine")
+            .withExposedPorts(6379);
 
     @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
         properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
         properties.add("spring.datasource.username", MYSQL::getUsername);
         properties.add("spring.datasource.password", MYSQL::getPassword);
+        properties.add("spring.cache.type", () -> "redis");
+        properties.add("spring.data.redis.host", REDIS::getHost);
+        properties.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         TestAuthKeys.register(properties);
     }
 
@@ -88,11 +95,16 @@ class OrderIntegrationTest {
         long newCategory = before.categoryId() == 1L ? 2L : 1L;
         foods.getActiveFoods(newCategory);
         var all = foods.getActiveFoods(null);
-        assertSame(oldCategory, foods.getActiveFoods(before.categoryId()));
-        assertSame(before, foods.getFoodById(1L));
+        assertInstanceOf(RedisCacheManager.class, caches);
+        assertEquals(oldCategory, Objects.requireNonNull(caches.getCache("menuLists").get(before.categoryId())).get());
+        assertEquals(before, Objects.requireNonNull(caches.getCache("menuDetails").get(1L)).get());
+        assertEquals(oldCategory, foods.getActiveFoods(before.categoryId()));
+        assertEquals(before, foods.getFoodById(1L));
 
         var update = new FoodRequest(newCategory, "Món đổi danh mục", null, before.price(), null, null, null);
         foods.updateFood(1L, update);
+        assertNull(caches.getCache("menuDetails").get(1L));
+        assertNull(caches.getCache("menuLists").get(before.categoryId()));
         assertTrue(foods.getActiveFoods(before.categoryId()).stream().noneMatch(food -> food.id() == 1L));
         assertTrue(foods.getActiveFoods(newCategory).stream().anyMatch(food -> food.id() == 1L));
         assertEquals("Món đổi danh mục", foods.getFoodById(1L).name());
@@ -112,7 +124,8 @@ class OrderIntegrationTest {
                     before.price(), null, null, null));
             tx.setRollbackOnly();
         });
-        assertSame(before, foods.getFoodById(1L));
+        assertEquals(before, Objects.requireNonNull(caches.getCache("menuDetails").get(1L)).get());
+        assertEquals(before, foods.getFoodById(1L));
     }
 
     @Test void checkoutUsesDatabaseStockAndMenuRefreshesWhenCacheExpires() {
