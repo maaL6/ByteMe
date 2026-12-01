@@ -8,3 +8,5 @@ spring:
 byteme:
   flash-sale:
     messaging-enabled: false
+  notifications:
+    enabled: false

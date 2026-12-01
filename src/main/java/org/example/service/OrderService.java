@@ -44,6 +44,7 @@ public class OrderService {
     private final OrderReadRepository orderReads;
     private final CartService cartService;
     private final FoodService foodService;
+    private final CustomerNotificationService notifications;
     private final Clock clock;
 
     @Value("${byteme.orders.cqrs-enabled:false}")
@@ -216,6 +217,7 @@ public class OrderService {
         // JPA persists changes at commit.
         order.setStatus(next);
         order.setUpdatedAt(now);
+        notifications.recordStatusChange(order.getUserId(), order.getId(), next, now);
         return order;
     }
 
