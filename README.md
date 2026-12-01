@@ -210,3 +210,32 @@ Client không gửi danh sách món hay đơn giá; hệ thống tự đọc t�
 | **Thiết kế CSDL** | [docs/database-design.md](docs/database-design.md) | Schema 7 bảng MySQL, khóa ngoại, chỉ mục, snapshot giá và múi giờ UTC |
 | **Đặc tả Use Cases** | [docs/Project KTPM.md](<docs/Project KTPM.md>) | Đặc tả chi tiết 18 use cases (UC01–UC18), actors, điều kiện tiên quyết và mã lỗi |
 | **Báo cáo Bảo mật** | [docs/security-report.md](docs/security-report.md) | Kết quả quét lỗ hổng OWASP ZAP và kiểm thử phân quyền BOLA |
+
+## 8. Pha 2 — Cải tiến hiệu năng và nhất quán dữ liệu
+
+Mục tiêu: P95 luồng xem thực đơn dưới 500 ms ở 500 VU; sửa 5 lỗi đồng thời trên luồng ghi; có số đo trước/sau trên cùng cấu hình Kaggle CPU (4 vCPU, 30 GB RAM).
+
+### 8.1 Nhất quán luồng ghi (Người 3 — mũi E)
+
+Sửa 5 lỗi đồng thời ghi trong `docs/architecture-single-restaurant.md`: lost update tồn kho, hủy đơn hoàn hai lần, admin ghi đè tồn kho, món bị mất giữa thêm giỏ và checkout, deadlock checkout.
+
+**Giải pháp chính:**
+- Trừ kho nguyên tại: `SELECT ... FOR UPDATE` trên món, duyệt theo mã món tăng dần, flush ngay trước khi chèn `order_items` → không bán vượt kho, không deadlock (`service/FoodService.java`, `repository/FoodService.java` → `repository/FoodRepository.java`, `service/OrderService.java`).
+- Hủy đơn có điều kiện: `UPDATE orders SET status='CANCELLED' ... WHERE id=? AND status IN (...)` chỉ hoàn kho khi đúng 1 dòng đổi → không hoàn hai lần (`repository/OrderRepository.java`, `service/OrderService.java`).
+- `@Version` trên `Food` + cột `version`: sửa đồng thời bị từ chối bằng `409 CONCURRENT_UPDATE` (`entity/Food.java`, `common/GlobalErrors.java`, `db/schema.sql`, `db/migration/V2__phase2_consistency.sql`).
+- Khóa hàng giỏ khi thêm món/checkout → món không bị mất giữa hai tác thao tác (`repository/CartRepository.java`, `service/CartService.java`).
+- Tinh chỉnh runtime (đo riêng): virtual threads Java 21, Hikari pool 50 (`application.yml`).
+
+**Bằng chứng test:** các lớp trong `src/test/java/org/example/consistency/` (Testcontainers + `ExecutorService`) **fail trên tag `phase1-final`** và **pass sau khi sửa** — xem `docs/phase2/ADR-03-nhat-quan-luu-ghi.md` và `kaggle/results/phase2-consistency/`.
+
+### 8.2 Chạy thử nghiệm
+
+- **Unit & Architecture Test (không yêu cầu Docker):**
+  ```sh
+  ./mvnw test -Dtest="!*IntegrationTest,!DatabaseDesignTests"
+  ```
+- **Test nhất quán luồng ghi (yêu cầu Docker/Testcontainers):**
+  ```sh
+  ./mvnw test -Dtest='org.example.consistency.*'
+  ```
+- **Kiểm thử tải trên Kaggle CPU:** kịch bản k6 mới trong `kaggle/script/`, số liệu lưu `kaggle/results/phase2-<tên>/`.

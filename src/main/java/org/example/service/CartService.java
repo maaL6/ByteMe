@@ -27,14 +27,16 @@ public class CartService {
 
     @Transactional(readOnly = true)
     public CartDto getCart(long userId) {
-        return cartRepository.findWithItemsByUserId(userId)
+        return cartRepository.findByUserId(userId)
                 .map(this::toCartDto)
                 .orElseGet(() -> new CartDto(null, userId, List.of()));
     }
 
     @Transactional
     public CartDto addToCart(long userId, AddToCartRequest request) {
-        Cart cart = cartRepository.findByUserId(userId)
+        // Khóa hàng giỏ trước khi đọc/ghi: thêm đồng thời và checkout cùng giỏ được tuần tự hóa,
+        // món thêm vào không bị mất giữa hai tác thao tác.
+        Cart cart = cartRepository.findByUserIdForUpdate(userId)
                 .orElseGet(() -> cartRepository.save(Cart.builder().userId(userId).build()));
         FoodDto food = foodService.getAvailableFood(request.foodId());
 
@@ -64,7 +66,7 @@ public class CartService {
 
     @Transactional
     public CartDto updateCartItem(long userId, Long cartItemId, UpdateCartItemRequest request) {
-        Cart cart = cartRepository.findByUserId(userId).orElseThrow(CartService::cartItemNotFound);
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElseThrow(CartService::cartItemNotFound);
 
         CartItem cartItem = cart.getItems().stream()
                 .filter(item -> item.getId().equals(cartItemId))
@@ -78,7 +80,7 @@ public class CartService {
 
     @Transactional
     public CartDto removeCartItem(long userId, Long cartItemId) {
-        Cart cart = cartRepository.findByUserId(userId).orElseThrow(CartService::cartItemNotFound);
+        Cart cart = cartRepository.findByUserIdForUpdate(userId).orElseThrow(CartService::cartItemNotFound);
 
         boolean removed = cart.getItems().removeIf(item -> item.getId().equals(cartItemId));
         if (!removed) {
@@ -90,10 +92,11 @@ public class CartService {
     }
 
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Map<Long, Integer> getItemsForCheckout(long userId) {
+        // Khóa hàng giỏ khi checkout: khách không thể thêm/sửa giỏ bên enquanto đơn đang được tạo.
         Map<Long, Integer> items = new LinkedHashMap<>();
-        cartRepository.findByUserId(userId).ifPresent(cart ->
+        cartRepository.findByUserIdForUpdate(userId).ifPresent(cart ->
                 cart.getItems().forEach(item -> items.put(item.getFoodId(), item.getQuantity())));
         return items;
     }

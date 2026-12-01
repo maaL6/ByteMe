@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS `foods` (
     `image_url` VARCHAR(2048) NULL,
     `stock_quantity` INT NOT NULL DEFAULT 0 COMMENT 'Available units; service reserves/releases in checkout/cancellation transaction',
     `status` VARCHAR(20) COLLATE utf8mb4_0900_as_cs NOT NULL DEFAULT 'ACTIVE',
+    `version` INT NOT NULL DEFAULT 0 COMMENT 'Optimistic lock version; admin edit concurrent with checkout loses and receives 409',
     `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),

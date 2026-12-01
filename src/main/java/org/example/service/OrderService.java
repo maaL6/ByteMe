@@ -20,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -65,9 +68,16 @@ public class OrderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        // Reserve stock and snapshot each item.
+        // Trừ kho theo thứ tự mã món tăng dần và flush ngay sau mỗi món:
+        // transaction giữ khóa X trên foods trước khi chèn order_items -> tránh deadlock
+        // khi nhiều checkout cùng một món; kiểm tra tồn kho trong khoá -> không bán vượt kho.
+        // Danh sách dòng đơn vẫn ghi theo thứ tự giỏ hàng (snapshot tên/giá lúc đặt).
+        Map<Long, FoodDto> reserved = new LinkedHashMap<>();
+        cart.entrySet().stream()
+                .sorted(Comparator.comparing(Map.Entry::getKey))
+                .forEach(entry -> reserved.put(entry.getKey(), foodService.reserveStock(entry.getKey(), entry.getValue())));
         cart.forEach((foodId, quantity) -> {
-            FoodDto food = foodService.reserveStock(foodId, quantity);
+            FoodDto food = reserved.get(foodId);
             order.getItems().add(OrderItem.builder()
                     .order(order)
                     .foodId(foodId)
@@ -160,10 +170,21 @@ public class OrderService {
         };
     }
 
+    // Trạng thái đơn được phép chuyển sang CANCELLED (khách và nhân viên).
+    private static final Set<OrderStatus> CANCELLABLE_STATUSES =
+            Set.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING);
+
     private Order moveTo(Order order, OrderStatus next, long actorId) {
         Instant now = now();
         if (next == OrderStatus.CANCELLED) {
-            // Restore reserved stock.
+            if (!canMove(order, OrderStatus.CANCELLED)) throw invalidTransition();
+            // Chuyển trạng thái có điều kiện: chỉ hoàn kho khi đúng một dòng đơn bị đổi.
+            // Hai yêu cầu hủy cùng một đơn đồng thời chỉ một yêu cầu được phép khóa và đổi,
+            // yêu cầu kia nhận 409 INVALID_ORDER_TRANSITION -> không hoàn kho hai lần.
+            int updated = orders.cancelIf(order.getId(), OrderStatus.CANCELLED, now, now, CANCELLABLE_STATUSES);
+            if (updated == 0) throw invalidTransition();
+            // Đọc lại đơn trong cùng transaction (khóa đơn đã được giữ bởi cancelIf ở trên).
+            order = orders.findById(order.getId()).orElseThrow(OrderService::orderNotFound);
             order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
             order.setCancelledAt(now);
         }
