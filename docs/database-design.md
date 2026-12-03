@@ -42,6 +42,8 @@ FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ ph�
 | `flash_sales` | FK món; giá theo đợt, quota ban đầu, quota còn lại, khung giờ UTC |
 | `flash_sale_order_requests` | FK đợt sale/khách/đơn; unique `(sale_id, user_id, idempotency_key)` và unique `order_id`; thông tin nhận món, trạng thái và lý do từ chối |
 | `flash_sale_outbox` | Một bản ghi chờ phát trên mỗi yêu cầu; xóa sau khi RabbitMQ xác nhận đã nhận thông điệp |
+| `order_event_outbox` | Sự kiện thay đổi trạng thái đơn hoặc kết quả Flash Sale chờ phát; unique `event_id` |
+| `customer_notifications` | Hộp thư của khách, một dòng trên mỗi `event_id`; chỉ mục theo khách và thời điểm sự kiện, `read_at` đánh dấu đã đọc |
 
 Định nghĩa đầy đủ: [schema.sql](../src/main/resources/db/schema.sql).
 

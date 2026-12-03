@@ -105,10 +105,11 @@ RabbitMQ mặc định ở `localhost:5672`. Nếu đổi `RABBITMQ_PORT` trong 
 `SPRING_RABBITMQ_PORT` tương ứng khi chạy JVM. Khi đổi thông tin RabbitMQ, cung cấp
 `RABBITMQ_USERNAME` và `RABBITMQ_PASSWORD` cho cả broker và backend.
 
-Nếu database đã ở Pha 2 và có dữ liệu, áp dụng [migration V5](src/main/resources/db/migration/V5__flash_sales.sql) trước khi chạy phiên bản có Flash Sale.
+Nếu database đã ở Pha 2 và có dữ liệu, áp dụng [migration V5](src/main/resources/db/migration/V5__flash_sales.sql) và [migration V6](src/main/resources/db/migration/V6__customer_notifications.sql) trước khi chạy phiên bản có Flash Sale và thông báo. Nếu đã áp dụng V5, chạy lệnh cho V6.
 
 ```sh
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V5__flash_sales.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V6__customer_notifications.sql
 ```
 
 ### Bước 3: Tài khoản thử nghiệm (Seed Accounts)
@@ -268,4 +269,17 @@ Sửa 5 lỗi đồng thời ghi trong `docs/architecture-single-restaurant.md`:
 
 Mỗi yêu cầu mua một suất. Khi hủy đơn thành công, hệ thống hoàn tồn kho theo luồng đơn hàng và giữ nguyên quota đã dùng của chương trình. Lỗi kỹ thuật vượt số lần thử đưa thông điệp sang `byteme.flash-sale.orders.dead`. Yêu cầu vẫn `PENDING` cho đến khi vận hành xử lý lỗi và phát lại thông điệp vào `byteme.flash-sale.orders`.
 
-Chạy `./mvnw test -Dtest=FlashSaleIntegrationTest` với Docker để kiểm tra tranh mua 50 suất bằng 200 yêu cầu và phục hồi sau khi RabbitMQ gián đoạn. Script benchmark đọc hiện có tắt Flash Sale để chạy đúng workload đã dùng trước đó.
+Chạy `./mvnw test -Dtest=FlashSaleIntegrationTest` với Docker để kiểm tra tranh mua 50 suất bằng 200 yêu cầu và phục hồi sau khi RabbitMQ gián đoạn. Script benchmark đọc hiện có tắt Flash Sale và thông báo để chạy đúng workload đã dùng trước đó.
+
+### 8.4 Thông báo trong app (Người 2)
+
+Khách nhận thông báo khi có kết quả Flash Sale và khi đơn hàng đổi trạng thái. Khách có thể tích hợp hai API sau vào màn hình thông báo.
+
+| Method | Endpoint | Kết quả |
+| --- | --- | --- |
+| GET | `/api/notifications?page=0&size=20` | Danh sách thông báo của khách đang đăng nhập, mới nhất trước. `readAt` rỗng khi chưa đọc. |
+| PUT | `/api/notifications/{id}/read` | Đánh dấu đã đọc, trả `204`. Gọi lại giữ thời điểm đọc lần đầu. ID của khách khác trả `404`. |
+
+**Publisher–Subscriber** dùng topic exchange `byteme.order-events`. Hàng đợi `byteme.customer-notifications` đăng ký `orders.status.*` và `flash-sale.result.*`. Bên nhận khác có thể bind hàng đợi riêng vào cùng exchange.
+
+**Transactional Outbox** ghi sự kiện trong giao dịch cập nhật đơn hoặc kết quả Flash Sale. Relay đọc các sự kiện đã commit và xóa từng bản ghi sau khi RabbitMQ xác nhận đã định tuyến. Worker lưu hộp thư theo ID sự kiện, giúp phát lại an toàn và giữ nguyên dấu đã đọc. Worker ngừng hoạt động tạm thời có thể xử lý tiếp sau khi chạy lại. Thông điệp vượt số lần thử nằm trong `byteme.customer-notifications.dead` để vận hành kiểm tra và phát lại.

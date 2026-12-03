@@ -33,6 +33,8 @@ public class SecurityConfiguration {
               .requestMatchers(HttpMethod.POST, "/api/flash-sales").hasRole("ADMIN")
               .requestMatchers(HttpMethod.POST, "/api/flash-sales/*/order-requests").hasRole("CUSTOMER")
               .requestMatchers(HttpMethod.GET, "/api/flash-sale-order-requests/*").hasRole("CUSTOMER")
+              .requestMatchers(HttpMethod.GET, "/api/notifications").hasRole("CUSTOMER")
+              .requestMatchers(HttpMethod.PUT, "/api/notifications/*/read").hasRole("CUSTOMER")
               .requestMatchers("/api/cart", "/api/cart/**").hasRole("CUSTOMER")
               .requestMatchers(HttpMethod.POST, "/api/orders").hasRole("CUSTOMER")
               .requestMatchers(HttpMethod.DELETE, "/api/orders/*").hasRole("CUSTOMER")

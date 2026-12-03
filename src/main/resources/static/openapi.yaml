@@ -3,7 +3,7 @@ info:
   title: ByteMe API
   version: 1.0.0
   description: |-
-    Đặc tả Auth, Food, Cart, Order và Flash Sale theo controller, DTO, service, repository,
+    Đặc tả Auth, Food, Cart, Order, Flash Sale và thông báo theo controller, DTO, service, repository,
     SecurityConfiguration, AuthJsonAdvice và GlobalErrors trong mã nguồn.
 
     Quyền theo đúng role, không có kế thừa: ADMIN quản lý món và đợt flash sale, không được dùng
@@ -44,6 +44,8 @@ tags:
     description: Tạo, đọc và chuyển trạng thái đơn hàng.
   - name: Flash Sale
     description: Tạo đợt giảm giá theo món và đặt một suất qua hàng đợi.
+  - name: Notification
+    description: Hộp thư thông báo trạng thái đơn và kết quả Flash Sale của khách.
 paths:
   /api/auth/register:
     post:
@@ -537,6 +539,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FlashSaleOrderResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/notifications:
+    get:
+      tags: [Notification]
+      operationId: listCustomerNotifications
+      summary: Xem thông báo của khách đang đăng nhập
+      description: Chỉ CUSTOMER. Sắp xếp theo thời điểm sự kiện mới nhất trước.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách thông báo của khách.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomerNotification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/notifications/{id}/read:
+    put:
+      tags: [Notification]
+      operationId: markCustomerNotificationRead
+      summary: Đánh dấu một thông báo đã đọc
+      description: Chỉ CUSTOMER sở hữu thông báo. Gọi lại giữ thời điểm đọc lần đầu.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Thông báo đã được đánh dấu đọc.
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1221,6 +1286,41 @@ components:
           format: int32
           minimum: 1
           maximum: 2147483647
+    CustomerNotification:
+      type: object
+      required: [id, type, occurredAt, message]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [ORDER_STATUS_CHANGED, FLASH_SALE_SUCCEEDED, FLASH_SALE_REJECTED]
+        orderId:
+          type: integer
+          format: int64
+          nullable: true
+        flashSaleRequestId:
+          type: string
+          format: uuid
+          nullable: true
+        orderStatus:
+          type: string
+          nullable: true
+          enum: [CONFIRMED, PROCESSING, SHIPPING, COMPLETED, CANCELLED, null]
+        rejectionCode:
+          type: string
+          nullable: true
+          enum: [SOLD_OUT, FOOD_UNAVAILABLE, null]
+        occurredAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        message:
+          type: string
     FlashSaleSpec:
       type: object
       required: [foodId, salePrice, quota, startsAt, endsAt]

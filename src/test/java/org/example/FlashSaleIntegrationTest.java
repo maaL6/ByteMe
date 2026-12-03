@@ -2,9 +2,16 @@ package org.example;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.service.FlashSaleService;
+import org.example.service.OrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.AnonymousQueue;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.listener.RabbitListenerEndpointRegistry;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +23,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -23,6 +31,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -33,15 +42,20 @@ import java.util.concurrent.TimeUnit;
 
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
         "byteme.flash-sale.messaging-enabled=true",
-        "byteme.flash-sale.outbox-delay-ms=100"
+        "byteme.flash-sale.outbox-delay-ms=100",
+        "byteme.notifications.enabled=true",
+        "byteme.notifications.outbox-delay-ms=100"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -63,6 +77,7 @@ class FlashSaleIntegrationTest {
         registry.add("spring.datasource.password", MYSQL::getPassword);
         registry.add("spring.rabbitmq.host", RABBIT::getHost);
         registry.add("spring.rabbitmq.port", () -> RABBIT.getMappedPort(5672));
+        registry.add("spring.rabbitmq.username", () -> "byteme");
         registry.add("spring.rabbitmq.password", () -> "flash-sale-test");
         TestAuthKeys.register(registry);
     }
@@ -75,11 +90,16 @@ class FlashSaleIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired FlashSaleService sales;
+    @Autowired OrderService orders;
+    @Autowired TransactionTemplate transactions;
     @Autowired RabbitListenerEndpointRegistry listeners;
+    @Autowired AmqpAdmin rabbitAdmin;
+    @Autowired RabbitTemplate rabbit;
 
     @BeforeEach
     void seed() {
-        for (String table : List.of("flash_sale_outbox", "flash_sale_order_requests", "flash_sales",
+        for (String table : List.of("customer_notifications", "order_event_outbox",
+                "flash_sale_outbox", "flash_sale_order_requests", "flash_sales",
                 "order_items", "orders", "cart_items", "carts", "foods", "categories", "users")) {
             db.update("DELETE FROM " + table);
         }
@@ -136,6 +156,11 @@ class FlashSaleIntegrationTest {
         assertEquals(first, request(sale, buyer, "sale-0", FULFILLMENT, 200));
         sales.process(first);
         assertEquals(50, count("SELECT COUNT(*) FROM flash_sale_order_requests WHERE order_id IS NOT NULL"));
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+            assertEquals(50, count("SELECT COUNT(*) FROM customer_notifications WHERE payload->>'$.type' = 'FLASH_SALE_SUCCEEDED'"));
+            assertEquals(150, count("SELECT COUNT(*) FROM customer_notifications WHERE payload->>'$.rejectionCode' = 'SOLD_OUT'"));
+            assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
+        });
     }
 
     @Test
@@ -155,6 +180,75 @@ class FlashSaleIntegrationTest {
                         .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUCCEEDED")));
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
                 assertEquals(0, count("SELECT COUNT(*) FROM flash_sale_outbox")));
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertEquals(1, count("SELECT COUNT(*) FROM customer_notifications"));
+            assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
+        });
+    }
+
+    @Test
+    void orderStatusCommitsWhileNotificationWorkerIsStoppedAndReplayKeepsOneInboxEntry() throws Exception {
+        String buyer = token("an.customer");
+        String other = token("binh.customer");
+        String employee = token("huong.employee");
+        transactions.executeWithoutResult(transaction -> {
+            orders.confirm(2L, 1001L);
+            transaction.setRollbackOnly();
+        });
+        assertEquals("PENDING", db.queryForObject("SELECT status FROM orders WHERE id = 1001", String.class));
+        assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
+        var worker = Objects.requireNonNull(listeners.getListenerContainer("customerNotifications"));
+        var auditQueue = new AnonymousQueue();
+        var exchange = new TopicExchange("byteme.order-events");
+        rabbitAdmin.declareQueue(auditQueue);
+        rabbitAdmin.declareBinding(BindingBuilder.bind(auditQueue).to(exchange).with("orders.status.changed"));
+
+        try {
+            worker.stop();
+            mvc.perform(post("/api/orders/1001/confirm").header("Authorization", employee))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONFIRMED"));
+            mvc.perform(get("/api/notifications").header("Authorization", buyer))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            var event = rabbit.receive(auditQueue.getName(), 10000);
+            assertNotNull(event);
+
+            worker.start();
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                    mvc.perform(get("/api/notifications").header("Authorization", buyer))
+                            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                            .andExpect(jsonPath("$[0].type").value("ORDER_STATUS_CHANGED"))
+                            .andExpect(jsonPath("$[0].orderStatus").value("CONFIRMED"))
+                            .andExpect(jsonPath("$[0].orderId").value(1001)));
+
+            String notificationId = event.getMessageProperties().getMessageId();
+            mvc.perform(get("/api/notifications").header("Authorization", other))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+            mvc.perform(put("/api/notifications/{id}/read", notificationId).header("Authorization", other))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/notifications").header("Authorization", employee)).andExpect(status().isForbidden());
+            mvc.perform(put("/api/notifications/{id}/read", notificationId).header("Authorization", buyer))
+                    .andExpect(status().isNoContent());
+            String readTimestamp = "SELECT read_at FROM customer_notifications WHERE event_id = ?";
+            var firstRead = db.queryForObject(readTimestamp, LocalDateTime.class, notificationId);
+            assertNotNull(firstRead);
+            mvc.perform(put("/api/notifications/{id}/read", notificationId).header("Authorization", buyer))
+                    .andExpect(status().isNoContent());
+
+            var confirmation = new CorrelationData();
+            rabbit.send("", "byteme.customer-notifications", event, confirmation);
+            assertTrue(confirmation.getFuture().get(5, TimeUnit.SECONDS).isAck());
+            await().atMost(Duration.ofSeconds(20)).during(Duration.ofMillis(600)).untilAsserted(() -> {
+                assertEquals(0, Objects.requireNonNull(rabbitAdmin.getQueueInfo("byteme.customer-notifications")).getMessageCount());
+                assertEquals(1, count("SELECT COUNT(*) FROM customer_notifications"));
+                assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
+                assertEquals(firstRead, db.queryForObject(readTimestamp, LocalDateTime.class, notificationId));
+                mvc.perform(get("/api/notifications").header("Authorization", buyer))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$[0].readAt").isString());
+            });
+        } finally {
+            worker.start();
+            rabbitAdmin.deleteQueue(auditQueue.getName());
+        }
     }
 
     private long count(String sql) {
