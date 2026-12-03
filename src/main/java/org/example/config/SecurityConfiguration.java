@@ -16,13 +16,27 @@ import org.example.shared.api.Role;
 import org.example.shared.api.AuthenticatedUser;
 @Configuration
 public class SecurityConfiguration {
+    /**
+     * SEC-02: CSP cho mọi response. API JSON không cần tải gì; Swagger UI (chỉ bật ngoài profile prod)
+     * chỉ tải script/style/ảnh từ chính origin. Không dùng 'unsafe-inline' cho script hay thẻ style;
+     * Swagger UI đặt style inline trên thuộc tính phần tử nên chỉ mở style-src-attr.
+     */
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+        "default-src 'none'", "script-src 'self'", "style-src 'self'", "style-src-attr 'unsafe-inline'",
+        "img-src 'self' data:", "font-src 'self'", "connect-src 'self'", "manifest-src 'self'",
+        "form-action 'self'", "base-uri 'self'", "frame-ancestors 'none'");
+    private static void headers(HttpSecurity http) throws Exception {
+        http.headers(h->h.contentSecurityPolicy(csp->csp.policyDirectives(CONTENT_SECURITY_POLICY)));
+    }
     @Bean @Order(1) SecurityFilterChain publicAuth(HttpSecurity http,LoginRateLimiter limiter,ObjectMapper json) throws Exception {
+        headers(http);
         return http.securityMatcher("/api/auth/register","/api/auth/token")
           .csrf(csrf->csrf.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
           .authorizeHttpRequests(auth->auth.anyRequest().permitAll())
           .addFilterBefore(new LoginIpFilter(limiter,json),UsernamePasswordAuthenticationFilter.class).build();
     }
     @Bean @Order(2) SecurityFilterChain protectedApi(HttpSecurity http,ObjectMapper json) throws Exception {
+        headers(http);
         return http.csrf(csrf->csrf.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
           .authorizeHttpRequests(auth->auth.requestMatchers("/error", "/openapi.yaml","/swagger-ui.html","/swagger-ui/**", "/v3/api-docs/swagger-config", "/actuator/health", "/actuator/health/**").permitAll()
               .requestMatchers(HttpMethod.GET, "/api/foods", "/api/foods/**").permitAll()

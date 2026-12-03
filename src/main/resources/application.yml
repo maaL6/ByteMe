@@ -61,6 +61,8 @@ server:
     connection-timeout: ${TOMCAT_CONNECTION_TIMEOUT:5s}
 springdoc:
   swagger-ui:
+    # SEC-01: phải khớp webjar ghim trong pom.xml, springdoc 2.8.17 mặc định trỏ tới 5.32.2.
+    version: "@swagger-ui.version@"
     # Swagger UI đọc OpenAPI viết tay thay vì tài liệu sinh tự động.
     url: /openapi.yaml
     disable-swagger-default-url: true
