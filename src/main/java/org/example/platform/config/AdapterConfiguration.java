@@ -4,8 +4,13 @@ import java.security.*;
 import java.security.interfaces.*;
 import java.security.spec.*;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Base64;
 import com.nimbusds.jose.jwk.RSAKey;
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.security.oauth2.jwt.*;
@@ -18,7 +23,21 @@ import org.example.platform.security.*;
 @Configuration
 public class AdapterConfiguration {
     @Bean Clock clock() { return Clock.systemUTC(); }
-    @Bean PasswordHasher passwordHasher() { return new BCryptPasswordHasher(); }
+    @Bean HashingBulkhead hashingBulkhead(@Value("${auth.login.hash-concurrency}") int concurrency,
+         @Value("${auth.login.hash-queue}") int queue,@Value("${auth.login.hash-max-wait}") Duration maxWait,
+         ObjectProvider<MeterRegistry> meters) {
+        // <= 0: tự tính. Để lại một nửa số vCPU cho luồng đọc thực đơn và MySQL chạy cùng máy.
+        int permits=concurrency>0?concurrency:Math.max(1,Runtime.getRuntime().availableProcessors()/2);
+        int waiting=queue>=0?queue:permits*16;
+        var bulkhead=new HashingBulkhead(permits,waiting,maxWait);
+        meters.ifAvailable(registry->{
+            Gauge.builder("byteme.login.hash.active",bulkhead,HashingBulkhead::active).description("Số phép băm BCrypt đang chạy").register(registry);
+            Gauge.builder("byteme.login.hash.waiting",bulkhead,HashingBulkhead::waiting).description("Số request chờ permit băm").register(registry);
+            FunctionCounter.builder("byteme.login.hash.rejected",bulkhead,HashingBulkhead::rejectedCount).description("Số request bị trả 503 do bulkhead đầy").register(registry);
+        });
+        return bulkhead;
+    }
+    @Bean PasswordHasher passwordHasher(HashingBulkhead bulkhead) { return new BulkheadPasswordHasher(new BCryptPasswordHasher(),bulkhead); }
     @Bean RSAKey rsaKey(@Value("${auth.private-key-file}") String privateFile,@Value("${auth.public-key-file}") String publicFile) throws Exception {
         var factory=KeyFactory.getInstance("RSA");
         var pub=(RSAPublicKey)factory.generatePublic(new X509EncodedKeySpec(pem(publicFile)));
