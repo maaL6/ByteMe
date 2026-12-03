@@ -3,12 +3,16 @@ package org.example.common;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionTimedOutException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -75,6 +79,16 @@ public class GlobalErrors {
     ResponseEntity<ApiError> optimisticLockConflict(OptimisticLockingFailureException e, HttpServletRequest r) {
         log.warn("Tranh chấp phiên bản tại {}: {}", r.getRequestURI(), e.getMostSpecificCause().getMessage());
         return error(r, 409, "CONCURRENT_UPDATE", "Dữ liệu đã được thay đổi bởi tác thao khác, vui lòng tải lại và thử lại.");
+    }
+
+    // Hết kết nối DB (Hikari connection-timeout), mất kết nối, hoặc transaction/query quá hạn:
+    // hệ thống đang quá tải nên trả 503 kèm Retry-After để client lùi lại, không phải 500.
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class,
+            TransactionTimedOutException.class, QueryTimeoutException.class})
+    ResponseEntity<ApiError> unavailable(Exception e, HttpServletRequest r) {
+        log.warn("Quá tải/timeout tài nguyên tại {}: {}", r.getRequestURI(), e.toString());
+        return ResponseEntity.status(503).header("Retry-After", "1").cacheControl(CacheControl.noStore())
+                .body(new ApiError(503, "SERVICE_UNAVAILABLE", "Hệ thống đang quá tải, vui lòng thử lại sau.", r.getRequestURI()));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
