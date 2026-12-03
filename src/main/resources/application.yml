@@ -33,6 +33,14 @@ spring:
   transaction:
     # Transaction mặc định chạy tối đa 10 s; quá hạn thì rollback và trả 503.
     default-timeout: ${TX_DEFAULT_TIMEOUT:10s}
+  data:
+    redis:
+      # Chỉ dùng khi auth.login.store=redis. Redis chậm thì login trả 503 sau 500 ms, không treo.
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      timeout: 500ms
+      connect-timeout: 500ms
+      repositories:
+        enabled: false
   threads:
     virtual:
       # Java 21 virtual threads cho Tomcat: xử lý nhiều request đồng thời hơn trên 4 vCPU.
@@ -50,6 +58,13 @@ auth:
     hash-concurrency: ${AUTH_LOGIN_HASH_CONCURRENCY:0}
     hash-queue: ${AUTH_LOGIN_HASH_QUEUE:-1}
     hash-max-wait: ${AUTH_LOGIN_HASH_MAX_WAIT:1s}
+    # Bộ đếm rate limiter: memory (một instance) hoặc redis (nhiều instance, xem compose.scale.yaml).
+    store: ${AUTH_LOGIN_STORE:memory}
+management:
+  health:
+    redis:
+      # Mặc định không dùng Redis; compose.scale.yaml bật lại khi auth.login.store=redis.
+      enabled: ${MANAGEMENT_HEALTH_REDIS_ENABLED:false}
 server:
   port: ${SERVER_PORT:8080}
   tomcat:

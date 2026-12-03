@@ -13,6 +13,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
@@ -67,7 +68,14 @@ public class AdapterConfiguration {
         });return decoder;
     }
     @Bean LoginRateLimiter loginRateLimiter(Clock clock,@Value("${auth.login.email-limit}") int email,
-         @Value("${auth.login.ip-limit}") int ip,@Value("${auth.login.window-seconds}") long window) {
-        return new LoginRateLimiter(clock,email,ip,window);
+         @Value("${auth.login.ip-limit}") int ip,@Value("${auth.login.window-seconds}") long window,
+         @Value("${auth.login.store}") String store,ObjectProvider<StringRedisTemplate> redis) {
+        // redis: nhiều instance sau load balancer dùng chung bộ đếm; memory: một instance (mặc định).
+        LoginRateLimiter.Store backend=switch(store) {
+            case "memory" -> new InMemoryLoginStore();
+            case "redis" -> new RedisLoginStore(redis.getObject(),"byteme:login:");
+            default -> throw new IllegalArgumentException("auth.login.store phải là memory hoặc redis");
+        };
+        return new LoginRateLimiter(clock,backend,email,ip,window);
     }
 }

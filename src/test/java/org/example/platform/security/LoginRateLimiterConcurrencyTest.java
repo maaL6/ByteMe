@@ -47,18 +47,19 @@ class LoginRateLimiterConcurrencyTest {
 
     @Test void expiredBucketsAreCleanedUp() {
         var clock = new MutableClock();
-        var quota = new LoginRateLimiter(clock, 10, 100, 900);
+        var store = new InMemoryLoginStore();
+        var quota = new LoginRateLimiter(clock, store, 10, 100, 900);
         quota.email("first");
         for (int i = 0; i < 500; i++) quota.ip("10.0.0." + i);
-        assertEquals(501, quota.size());
+        assertEquals(501, store.size());
         clock.time = clock.time.plusSeconds(900);
         quota.email("fresh");
-        assertEquals(1, quota.size());
+        assertEquals(1, store.size());
     }
 
     @Test void refusesNewKeysWhenFullButServesExistingOnes() {
         var quota = new LoginRateLimiter(new MutableClock(), 10, 100, 900);
-        for (int i = 0; i < LoginRateLimiter.MAX_KEYS; i++) quota.ip("k" + i);
+        for (int i = 0; i < InMemoryLoginStore.MAX_KEYS; i++) quota.ip("k" + i);
         assertEquals(900, assertThrows(LoginRateLimiter.LimitExceeded.class, () -> quota.ip("new")).retryAfter());
         quota.ip("k1");
     }

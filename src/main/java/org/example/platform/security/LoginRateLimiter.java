@@ -1,17 +1,12 @@
 package org.example.platform.security;
 
 import java.time.Clock;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Giới hạn số lần login theo cửa sổ cố định, khóa theo từng key (email/IP).
+ * Giới hạn số lần login theo cửa sổ cố định, theo từng key (email/IP).
  *
- * <p>Pha 1 dùng một {@code synchronized} toàn cục trên {@code HashMap}: mọi request login xếp hàng qua
- * một khóa, và lượt dọn rác quét cả map trong khóa đó. Ở đây mỗi key được cập nhật nguyên tử bằng
- * {@link ConcurrentHashMap#compute}, nên hai key khác nhau không chặn nhau. Dọn rác chỉ do một luồng
- * thắng CAS trên {@code nextCleanup} thực hiện, và {@code removeIf} của ConcurrentHashMap xóa có điều
- * kiện theo giá trị nên không xóa nhầm bucket vừa được luồng khác làm mới.
+ * <p>Phần đếm nằm sau {@link Store}: {@link InMemoryLoginStore} cho một instance (mặc định),
+ * {@link RedisLoginStore} khi nhiều instance backend chạy sau load balancer cần dùng chung bộ đếm.
  */
 public final class LoginRateLimiter {
     public static final class LimitExceeded extends RuntimeException {
@@ -20,43 +15,35 @@ public final class LoginRateLimiter {
         public long retryAfter() { return retry; }
     }
 
-    static final int MAX_KEYS = 100_000;
+    /** Lưu trữ bộ đếm theo key. */
+    public interface Store {
+        /**
+         * Tính một lượt cho {@code key}.
+         *
+         * @return 0 nếu còn quota, ngược lại số giây tới khi cửa sổ của key hết hạn (≥ 1)
+         */
+        long take(String key, int limit, long windowSeconds, long nowEpochSeconds);
+    }
 
-    /** {@code count > limit} nghĩa là lượt này bị từ chối; count không tăng quá {@code limit + 1}. */
-    private record Bucket(long start, int count) {}
-
-    private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
-    private final AtomicLong nextCleanup = new AtomicLong();
     private final Clock clock;
+    private final Store store;
     private final int emailLimit, ipLimit;
     private final long window;
 
     public LoginRateLimiter(Clock clock, int emailLimit, int ipLimit, long window) {
+        this(clock, new InMemoryLoginStore(), emailLimit, ipLimit, window);
+    }
+
+    public LoginRateLimiter(Clock clock, Store store, int emailLimit, int ipLimit, long window) {
         if (emailLimit <= 0 || ipLimit <= 0 || window <= 0) throw new IllegalArgumentException("Quota phải dương");
-        this.clock = clock; this.emailLimit = emailLimit; this.ipLimit = ipLimit; this.window = window;
+        this.clock = clock; this.store = store; this.emailLimit = emailLimit; this.ipLimit = ipLimit; this.window = window;
     }
 
     public void email(String email) { take("email:" + email, emailLimit); }
     public void ip(String ip) { take("ip:" + ip, ipLimit); }
 
     private void take(String key, int limit) {
-        long now = clock.instant().getEpochSecond();
-        cleanupIfDue(now);
-        // Chặn map phình vô hạn khi bị rải key mới; key đã có vẫn được xử lý bình thường.
-        if (buckets.size() >= MAX_KEYS && !buckets.containsKey(key)) throw new LimitExceeded(window);
-        Bucket b = buckets.compute(key, (k, old) -> {
-            if (old == null || now >= old.start() + window) return new Bucket(now, 1);
-            if (old.count() > limit) return old;
-            return new Bucket(old.start(), old.count() + 1);
-        });
-        if (b.count() > limit) throw new LimitExceeded(Math.max(1, b.start() + window - now));
+        long retry = store.take(key, limit, window, clock.instant().getEpochSecond());
+        if (retry > 0) throw new LimitExceeded(retry);
     }
-
-    private void cleanupIfDue(long now) {
-        long due = nextCleanup.get();
-        if (now < due || !nextCleanup.compareAndSet(due, now + window)) return;
-        buckets.entrySet().removeIf(e -> now >= e.getValue().start() + window);
-    }
-
-    int size() { return buckets.size(); }
 }
