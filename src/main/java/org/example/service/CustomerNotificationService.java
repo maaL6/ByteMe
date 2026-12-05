@@ -6,12 +6,9 @@ import org.example.dto.CustomerNotificationDto;
 import org.example.dto.OrderEvent;
 import org.example.entity.OrderStatus;
 import org.example.repository.CustomerNotificationRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -24,26 +21,6 @@ public class CustomerNotificationService {
 
     private final CustomerNotificationRepository notifications;
     private final Clock clock;
-
-    @Value("${byteme.notifications.enabled:true}")
-    private boolean enabled;
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void recordStatusChange(long customerId, long orderId, OrderStatus status, Instant occurredAt) {
-        if (!enabled) return;
-        // An order can reach each status at most once.
-        var id = eventId("orders:" + orderId + ":" + status);
-        notifications.enqueue(new OrderEvent(id, OrderEvent.Type.ORDER_STATUS_CHANGED, customerId, orderId,
-                null, status, null, occurredAt));
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void recordFlashSaleResult(long customerId, UUID requestId, Long orderId, String reason) {
-        if (!enabled) return;
-        var type = reason == null ? OrderEvent.Type.FLASH_SALE_SUCCEEDED : OrderEvent.Type.FLASH_SALE_REJECTED;
-        notifications.enqueue(new OrderEvent(eventId("flash-sale:" + requestId), type, customerId, orderId,
-                requestId, null, reason, now()));
-    }
 
     @Transactional
     public void receive(OrderEvent event) {
@@ -84,10 +61,6 @@ public class CustomerNotificationService {
                 case CANCELLED -> "đã được hủy.";
             };
         };
-    }
-
-    private static UUID eventId(String key) {
-        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
 
     private Instant now() {

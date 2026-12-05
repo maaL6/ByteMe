@@ -28,7 +28,7 @@ public class FlashSaleService {
     private final FlashSaleRepository sales;
     private final FoodService foods;
     private final OrderService orders;
-    private final CustomerNotificationService notifications;
+    private final OrderEventPublisher orderEvents;
     private final Clock clock;
 
     @Transactional
@@ -90,7 +90,7 @@ public class FlashSaleService {
         var sale = sales.lockSale(request.result().saleId()).orElseThrow();
         if (sale.remaining() == 0) {
             sales.reject(requestId, "SOLD_OUT");
-            notifications.recordFlashSaleResult(request.customerId(), requestId, null, "SOLD_OUT");
+            orderEvents.recordFlashSaleResult(request.customerId(), requestId, null, "SOLD_OUT");
             return;
         }
 
@@ -98,12 +98,12 @@ public class FlashSaleService {
         var orderId = orders.createFlashSaleOrder(request.customerId(), request.fulfillment(), sale.foodId(), sale.salePrice());
         if (orderId.isEmpty()) {
             sales.reject(requestId, "FOOD_UNAVAILABLE");
-            notifications.recordFlashSaleResult(request.customerId(), requestId, null, "FOOD_UNAVAILABLE");
+            orderEvents.recordFlashSaleResult(request.customerId(), requestId, null, "FOOD_UNAVAILABLE");
             return;
         }
         sales.decrementRemaining(sale.id());
         sales.succeed(requestId, orderId.get());
-        notifications.recordFlashSaleResult(request.customerId(), requestId, orderId.get(), null);
+        orderEvents.recordFlashSaleResult(request.customerId(), requestId, orderId.get(), null);
     }
 
     private static FlashSaleOrderResult replay(StoredRequest stored, CreateOrderRequest fulfillment) {

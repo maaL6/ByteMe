@@ -8,6 +8,13 @@ import java.util.UUID;
 public record OrderEvent(UUID id, Type type, long customerId, Long orderId, UUID flashSaleRequestId,
                          OrderStatus orderStatus, String rejectionCode, Instant occurredAt) {
 
+    public static final String COMPLETED_ROUTING_KEY = "orders.status.completed";
+
+    public String routingKey() {
+        return type == Type.ORDER_STATUS_CHANGED && orderStatus == OrderStatus.COMPLETED
+                ? COMPLETED_ROUTING_KEY : type.routingKey;
+    }
+
     public enum Type {
         ORDER_STATUS_CHANGED("orders.status.changed"),
         FLASH_SALE_SUCCEEDED("flash-sale.result.succeeded"),
@@ -17,10 +24,6 @@ public record OrderEvent(UUID id, Type type, long customerId, Long orderId, UUID
 
         Type(String routingKey) {
             this.routingKey = routingKey;
-        }
-
-        public String routingKey() {
-            return routingKey;
         }
     }
 }
