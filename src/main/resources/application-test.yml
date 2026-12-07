@@ -10,3 +10,5 @@ byteme:
     messaging-enabled: false
   notifications:
     enabled: false
+  sales-report:
+    enabled: false

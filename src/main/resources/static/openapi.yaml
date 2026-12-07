@@ -3,10 +3,10 @@ info:
   title: ByteMe API
   version: 1.0.0
   description: |-
-    Đặc tả Auth, Food, Cart, Order, Flash Sale và thông báo theo controller, DTO, service, repository,
+    Đặc tả Auth, Food, Cart, Order, Flash Sale, thông báo và báo cáo bán hàng theo controller, DTO, service, repository,
     SecurityConfiguration, AuthJsonAdvice và GlobalErrors trong mã nguồn.
 
-    Quyền theo đúng role, không có kế thừa: ADMIN quản lý món và đợt flash sale, không được dùng
+    Quyền theo đúng role, không có kế thừa: ADMIN quản lý món, đợt flash sale và xem báo cáo, không được dùng
     Cart/Order; EMPLOYEE không được dùng Cart hoặc tạo/hủy đơn qua route CUSTOMER.
     Cart/Order cần JWT có sub parse được thành số nguyên int64 > 0; sai sub trả
     403 FORBIDDEN. Bước này chỉ kiểm tra dạng ID, không truy vấn tài khoản.
@@ -46,6 +46,8 @@ tags:
     description: Tạo đợt giảm giá theo món và đặt một suất qua hàng đợi.
   - name: Notification
     description: Hộp thư thông báo trạng thái đơn và kết quả Flash Sale của khách.
+  - name: Sales Report
+    description: Số đơn hoàn tất, số suất bán và giá trị đơn theo ngày.
 paths:
   /api/auth/register:
     post:
@@ -610,6 +612,45 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/reports/sales/daily:
+    get:
+      tags: [Sales Report]
+      operationId: getDailySalesReport
+      summary: Đọc báo cáo bán hàng theo ngày
+      description: >-
+        Chỉ ADMIN. Hai ngày đều được tính, tối đa 366 ngày theo UTC. Kết quả chỉ gồm
+        các ngày có đơn hoàn tất, theo thứ tự tăng dần. Giá trị là tổng giá snapshot
+        tại lúc đặt, bằng VND. Worker có thể cập nhật báo cáo sau khi đơn hoàn tất.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Báo cáo theo ngày.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailySales'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/orders:
     post:
       tags: [Order]
@@ -1286,6 +1327,24 @@ components:
           format: int32
           minimum: 1
           maximum: 2147483647
+    DailySales:
+      type: object
+      required: [date, completedOrders, unitsSold, completedOrderValue]
+      properties:
+        date:
+          type: string
+          format: date
+        completedOrders:
+          type: integer
+          format: int64
+          minimum: 1
+        unitsSold:
+          type: integer
+          format: int64
+          minimum: 1
+        completedOrderValue:
+          type: number
+          minimum: 0
     CustomerNotification:
       type: object
       required: [id, type, occurredAt, message]

@@ -187,3 +187,19 @@ CREATE TABLE IF NOT EXISTS customer_notifications (
     KEY ix_customer_notifications_inbox (user_id, occurred_at DESC, event_id DESC),
     CONSTRAINT fk_customer_notifications_user FOREIGN KEY (user_id) REFERENCES users (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS sales_report_orders (
+    order_id BIGINT NOT NULL,
+    sale_date DATE NOT NULL,
+    units_sold BIGINT NOT NULL,
+    completed_order_value DECIMAL(32,2) NOT NULL,
+    PRIMARY KEY (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS sales_report_daily (
+    sale_date DATE NOT NULL,
+    completed_orders BIGINT NOT NULL,
+    units_sold BIGINT NOT NULL,
+    completed_order_value DECIMAL(32,2) NOT NULL,
+    PRIMARY KEY (sale_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

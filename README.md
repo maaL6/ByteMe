@@ -112,6 +112,8 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V6__customer_notifications.sql
 ```
 
+Áp dụng thêm [migration V7 theo hướng dẫn báo cáo bán hàng](#85-cqrs-cho-báo-cáo-bán-hàng-người-2) để nạp báo cáo từ các đơn hiện có.
+
 ### Bước 3: Tài khoản thử nghiệm (Seed Accounts)
 Sau khi nạp `seed.sql`, hệ thống có sẵn các tài khoản với mật khẩu chung là **`ByteMeDemo!2026`**:
 - **ADMIN:** `admin@byteme.example` (thêm, sửa, ngừng kinh doanh món)
@@ -269,7 +271,7 @@ Sửa 5 lỗi đồng thời ghi trong `docs/architecture-single-restaurant.md`:
 
 Mỗi yêu cầu mua một suất. Khi hủy đơn thành công, hệ thống hoàn tồn kho theo luồng đơn hàng và giữ nguyên quota đã dùng của chương trình. Lỗi kỹ thuật vượt số lần thử đưa thông điệp sang `byteme.flash-sale.orders.dead`. Yêu cầu vẫn `PENDING` cho đến khi vận hành xử lý lỗi và phát lại thông điệp vào `byteme.flash-sale.orders`.
 
-Chạy `./mvnw test -Dtest=FlashSaleIntegrationTest` với Docker để kiểm tra tranh mua 50 suất bằng 200 yêu cầu và phục hồi sau khi RabbitMQ gián đoạn. Script benchmark đọc hiện có tắt Flash Sale và thông báo để chạy đúng workload đã dùng trước đó.
+Chạy `./mvnw test -Dtest=FlashSaleIntegrationTest` với Docker để kiểm tra tranh mua 50 suất bằng 200 yêu cầu và phục hồi sau khi RabbitMQ gián đoạn. Script benchmark đọc hiện có tắt Flash Sale, thông báo và báo cáo bán hàng để chạy đúng workload đã dùng trước đó.
 
 ### 8.4 Thông báo trong app (Người 2)
 
@@ -283,3 +285,17 @@ Khách nhận thông báo khi có kết quả Flash Sale và khi đơn hàng đ�
 **Publisher–Subscriber** dùng topic exchange `byteme.order-events`. Hàng đợi `byteme.customer-notifications` đăng ký `orders.status.*` và `flash-sale.result.*`. Bên nhận khác có thể bind hàng đợi riêng vào cùng exchange.
 
 **Transactional Outbox** ghi sự kiện trong giao dịch cập nhật đơn hoặc kết quả Flash Sale. Relay đọc các sự kiện đã commit và xóa từng bản ghi sau khi RabbitMQ xác nhận đã định tuyến. Worker lưu hộp thư theo ID sự kiện, giúp phát lại an toàn và giữ nguyên dấu đã đọc. Worker ngừng hoạt động tạm thời có thể xử lý tiếp sau khi chạy lại. Thông điệp vượt số lần thử nằm trong `byteme.customer-notifications.dead` để vận hành kiểm tra và phát lại.
+
+### 8.5 CQRS cho báo cáo bán hàng (Người 2)
+
+`GET /api/reports/sales/daily?from=2026-09-26&to=2026-09-30` dành cho ADMIN. Khoảng ngày theo UTC, tính cả hai đầu và tối đa 366 ngày. API trả các ngày đã có đơn hoàn tất. Mỗi dòng có `completedOrders`, `unitsSold` và `completedOrderValue` tính bằng VND theo số lượng và đơn giá đã lưu lúc đặt. ByteMe ghi nhận giá trị đơn hoàn tất theo trạng thái đơn hàng.
+
+**CQRS** dùng `sales_report_daily` làm mô hình đọc. Worker đăng ký `orders.status.completed` qua hàng đợi riêng `byteme.sales-report` trên exchange `byteme.order-events`. Worker lấy số lượng và đơn giá của một đơn đã commit, rồi ghi dấu theo mã đơn và cộng vào bảng theo ngày trong cùng một giao dịch. Phát lại đơn đã ghi nhận giữ nguyên tổng. Báo cáo có thể cập nhật trễ khi worker đang xử lý hàng đợi. Thông điệp vượt số lần thử nằm trong `byteme.sales-report.dead`.
+
+Với MySQL đang có dữ liệu, áp dụng [V7](src/main/resources/db/migration/V7__sales_report.sql) để nạp báo cáo từ các đơn đã hoàn tất. Chạy V7 sau khi nạp `seed.sql` nếu muốn xem dữ liệu mẫu trong báo cáo. Dừng các backend đang ghi đơn và các worker báo cáo trong lúc chạy V7 để snapshot và tổng theo ngày đồng nhất. Các lệnh dưới đây áp dụng cho một backend Docker Compose.
+
+```sh
+docker compose stop backend
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V7__sales_report.sql
+docker compose up --build -d backend
+```

@@ -77,6 +77,12 @@ phần lớn đơn đã hoàn thành. Phương án tra cứu theo từng trạng
 giảm thời gian đếm ở cả hai phân bố đã thử. Hai index bổ sung cần
 được MySQL duy trì khi ghi đơn. [Kết quả SQL và tải 500 VU](../../benchmarks/results/phase2-employee-queue/README.md)
 
+## CQRS bất đồng bộ cho báo cáo bán hàng
+
+Luồng ghi đơn giữ `orders` và `order_items` làm dữ liệu gốc. Worker nhận sự kiện đơn hoàn tất từ RabbitMQ rồi cập nhật `sales_report_daily` trong cùng MySQL. Luồng báo cáo đọc số đơn, số suất và giá trị mỗi ngày từ khóa chính `sale_date`. Báo cáo chấp nhận khoảng trễ của hàng đợi. [API và cách nạp lịch sử](../../README.md#85-cqrs-cho-báo-cáo-bán-hàng-người-2)
+
+Trên Studio 4 CPU logic với MySQL 8.4.13, bộ fixture 50.000 đơn có 8.334 đơn hoàn tất. Trong khoảng từ 26/09 đến 07/10/2026, truy vấn gốc nối `orders` với `order_items`, lọc đơn hoàn tất và tổng hợp theo ngày. Truy vấn CQRS lấy cùng 8 dòng từ `sales_report_daily`. Kết quả từng cột khớp hoàn toàn. Trung vị 7 lượt `EXPLAIN ANALYZE` sau 2 lượt làm nóng là 332 ms cho truy vấn gốc và 0,0257 ms cho truy vấn bảng tổng hợp. Đây là thời gian thực thi SQL cục bộ.
+
 ## Tài liệu thiết kế
 
 - [Cache-Aside](https://learn.microsoft.com/en-us/azure/architecture/patterns/cache-aside)

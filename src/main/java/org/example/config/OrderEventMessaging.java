@@ -3,7 +3,7 @@ package org.example.config;
 import lombok.RequiredArgsConstructor;
 import org.example.repository.OrderEventOutboxRepository;
 import org.springframework.amqp.core.TopicExchange;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -11,7 +11,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
-@ConditionalOnProperty(prefix = "byteme.notifications", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnExpression("${byteme.notifications.enabled:true} || ${byteme.sales-report.enabled:true}")
 class OrderEventMessaging {
 
     @Bean

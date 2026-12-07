@@ -44,6 +44,8 @@ FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ ph�
 | `flash_sale_outbox` | Một bản ghi chờ phát trên mỗi yêu cầu; xóa sau khi RabbitMQ xác nhận đã nhận thông điệp |
 | `order_event_outbox` | Sự kiện thay đổi trạng thái đơn hoặc kết quả Flash Sale chờ phát; unique `event_id` |
 | `customer_notifications` | Hộp thư của khách, một dòng trên mỗi `event_id`; chỉ mục theo khách và thời điểm sự kiện, `read_at` đánh dấu đã đọc |
+| `sales_report_orders` | Mỗi mã đơn hoàn tất được ghi nhận một lần; giữ ngày UTC, tổng số suất và giá trị đã dùng để tổng hợp |
+| `sales_report_daily` | Mô hình đọc theo ngày UTC; số đơn hoàn tất, số suất bán và tổng giá trị theo snapshot đơn giá |
 
 Định nghĩa đầy đủ: [schema.sql](../src/main/resources/db/schema.sql).
 

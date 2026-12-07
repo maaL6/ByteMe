@@ -25,9 +25,12 @@ public class OrderEventPublisher {
     @Value("${byteme.notifications.enabled:true}")
     private boolean notificationsEnabled;
 
+    @Value("${byteme.sales-report.enabled:true}")
+    private boolean salesReportEnabled;
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordStatusChange(long customerId, long orderId, OrderStatus status, Instant occurredAt) {
-        if (!notificationsEnabled) return;
+        if (!notificationsEnabled && !(salesReportEnabled && status == OrderStatus.COMPLETED)) return;
         // An order can reach each status at most once.
         var id = eventId("orders:" + orderId + ":" + status);
         outbox.enqueue(new OrderEvent(id, OrderEvent.Type.ORDER_STATUS_CHANGED, customerId, orderId,

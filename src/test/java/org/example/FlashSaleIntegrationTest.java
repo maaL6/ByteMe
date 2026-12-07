@@ -1,6 +1,8 @@
 package org.example;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.example.entity.OrderStatus;
 import org.example.service.FlashSaleService;
 import org.example.service.OrderService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,9 +33,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -55,7 +60,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "byteme.flash-sale.messaging-enabled=true",
         "byteme.flash-sale.outbox-delay-ms=100",
         "byteme.notifications.enabled=true",
-        "byteme.notifications.outbox-delay-ms=100"
+        "byteme.sales-report.enabled=true",
+        "byteme.order-events.outbox-delay-ms=100"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -98,7 +104,7 @@ class FlashSaleIntegrationTest {
 
     @BeforeEach
     void seed() {
-        for (String table : List.of("customer_notifications", "order_event_outbox",
+        for (String table : List.of("sales_report_daily", "sales_report_orders", "customer_notifications", "order_event_outbox",
                 "flash_sale_outbox", "flash_sale_order_requests", "flash_sales",
                 "order_items", "orders", "cart_items", "carts", "foods", "categories", "users")) {
             db.update("DELETE FROM " + table);
@@ -159,6 +165,24 @@ class FlashSaleIntegrationTest {
         await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
             assertEquals(50, count("SELECT COUNT(*) FROM customer_notifications WHERE payload->>'$.type' = 'FLASH_SALE_SUCCEEDED'"));
             assertEquals(150, count("SELECT COUNT(*) FROM customer_notifications WHERE payload->>'$.rejectionCode' = 'SOLD_OUT'"));
+            assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
+        });
+        assertEquals(0, count("SELECT COUNT(*) FROM sales_report_daily"));
+        String employee = token("huong.employee");
+        var completed = db.queryForList("""
+                SELECT order_id FROM flash_sale_order_requests WHERE status = 'SUCCEEDED' ORDER BY order_id LIMIT 2
+                """, Long.class);
+        for (long id : completed) {
+            mvc.perform(post("/api/orders/{id}/confirm", id).header("Authorization", employee))
+                    .andExpect(status().isOk());
+            updateOrderStatus(employee, id, OrderStatus.PROCESSING);
+            updateOrderStatus(employee, id, OrderStatus.COMPLETED);
+        }
+        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+            assertEquals(2, count("SELECT COALESCE(SUM(completed_orders), 0) FROM sales_report_daily"));
+            assertEquals(2, count("SELECT SUM(units_sold) FROM sales_report_daily"));
+            assertEquals(98000, count("SELECT SUM(completed_order_value) FROM sales_report_daily"));
+            assertEquals(206, count("SELECT COUNT(*) FROM customer_notifications"));
             assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
         });
     }
@@ -249,6 +273,81 @@ class FlashSaleIntegrationTest {
             worker.start();
             rabbitAdmin.deleteQueue(auditQueue.getName());
         }
+    }
+
+    @Test
+    void salesReportBackfillsAndUpdatesIndependentlyWithoutCountingReplayTwice() throws Exception {
+        String admin = token("admin");
+        String buyer = token("an.customer");
+        String employee = token("huong.employee");
+        var migration = new ResourceDatabasePopulator(new ClassPathResource("db/migration/V7__sales_report.sql"));
+        migration.execute(Objects.requireNonNull(db.getDataSource()));
+        migration.execute(Objects.requireNonNull(db.getDataSource()));
+        mvc.perform(get("/api/reports/sales/daily?from=2026-09-26&to=2026-09-30").header("Authorization", admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].date").value("2026-09-26"))
+                .andExpect(jsonPath("$[0].completedOrders").value(1))
+                .andExpect(jsonPath("$[0].unitsSold").value(4))
+                .andExpect(jsonPath("$[0].completedOrderValue").value(152000.0))
+                .andExpect(jsonPath("$[1].date").value("2026-09-27"))
+                .andExpect(jsonPath("$[1].completedOrderValue").value(110000.0));
+        mvc.perform(get("/api/reports/sales/daily?from=2026-09-26&to=2026-09-30").header("Authorization", buyer))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/reports/sales/daily?from=2027-01-01&to=2026-01-01").header("Authorization", admin))
+                .andExpect(status().isBadRequest());
+
+        transactions.executeWithoutResult(transaction -> {
+            orders.updateStatus(2L, 1004L, OrderStatus.COMPLETED);
+            transaction.setRollbackOnly();
+        });
+        assertEquals(0, count("SELECT COUNT(*) FROM order_event_outbox"));
+
+        var worker = Objects.requireNonNull(listeners.getListenerContainer("salesReport"));
+        var auditQueue = new AnonymousQueue();
+        rabbitAdmin.declareQueue(auditQueue);
+        rabbitAdmin.declareBinding(BindingBuilder.bind(auditQueue).to(new TopicExchange("byteme.order-events"))
+                .with("orders.status.completed"));
+        try {
+            worker.stop();
+            var completion = updateOrderStatus(employee, 1004, OrderStatus.COMPLETED).get("completedAt").asText();
+            LocalDate date = Instant.parse(completion).atOffset(ZoneOffset.UTC).toLocalDate();
+            String daily = "/api/reports/sales/daily?from=" + date + "&to=" + date;
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                    mvc.perform(get("/api/notifications").header("Authorization", buyer)).andExpect(status().isOk())
+                            .andExpect(jsonPath("$[0].orderStatus").value("COMPLETED")));
+            mvc.perform(get(daily).header("Authorization", admin)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(0));
+            var event = rabbit.receive(auditQueue.getName(), 5000);
+            assertNotNull(event);
+            worker.start();
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() ->
+                    mvc.perform(get(daily).header("Authorization", admin)).andExpect(status().isOk())
+                            .andExpect(jsonPath("$[0].completedOrders").value(1))
+                            .andExpect(jsonPath("$[0].unitsSold").value(3))
+                            .andExpect(jsonPath("$[0].completedOrderValue").value(130000.0)));
+
+            var confirmation = new CorrelationData();
+            rabbit.send("", "byteme.sales-report", event, confirmation);
+            assertTrue(confirmation.getFuture().get(5, TimeUnit.SECONDS).isAck());
+            await().atMost(Duration.ofSeconds(20)).during(Duration.ofMillis(600)).untilAsserted(() -> {
+                assertEquals(0, Objects.requireNonNull(rabbitAdmin.getQueueInfo("byteme.sales-report")).getMessageCount());
+                assertEquals(1, count("SELECT COUNT(*) FROM sales_report_orders WHERE order_id = 1004"));
+                mvc.perform(get(daily).header("Authorization", admin)).andExpect(status().isOk())
+                        .andExpect(jsonPath("$[0].completedOrders").value(1))
+                        .andExpect(jsonPath("$[0].completedOrderValue").value(130000.0));
+            });
+        } finally {
+            worker.start();
+            rabbitAdmin.deleteQueue(auditQueue.getName());
+        }
+    }
+
+    private JsonNode updateOrderStatus(String employee, long id, OrderStatus next) throws Exception {
+        var result = mvc.perform(put("/api/orders/{id}/status", id).header("Authorization", employee)
+                .contentType("application/json").content(json.writeValueAsString(Map.of("status", next))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value(next.name()))
+                .andReturn().getResponse();
+        return json.readTree(result.getContentAsString());
     }
 
     private long count(String sql) {
