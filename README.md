@@ -112,7 +112,7 @@ docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL
 docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V6__customer_notifications.sql
 ```
 
-Áp dụng thêm [migration V7 theo hướng dẫn báo cáo bán hàng](#85-cqrs-cho-báo-cáo-bán-hàng-người-2) để nạp báo cáo từ các đơn hiện có.
+Áp dụng thêm [migration V7 theo hướng dẫn báo cáo bán hàng](#86-cqrs-cho-báo-cáo-bán-hàng-người-2) để nạp báo cáo từ các đơn hiện có.
 
 ### Bước 3: Tài khoản thử nghiệm (Seed Accounts)
 Sau khi nạp `seed.sql`, hệ thống có sẵn các tài khoản với mật khẩu chung là **`ByteMeDemo!2026`**:
@@ -244,7 +244,19 @@ Sửa 5 lỗi đồng thời ghi trong `docs/architecture-single-restaurant.md`:
 
 **Bằng chứng test:** các lớp trong `src/test/java/org/example/consistency/` (Testcontainers + `ExecutorService`) **fail trên tag `phase1-final`** và **pass sau khi sửa** — xem `docs/phase2/ADR-03-nhat-quan-luu-ghi.md` và `kaggle/results/phase2-consistency/`.
 
-### 8.2 Chạy thử nghiệm
+### 8.2 Auth, độ sẵn sàng và bảo mật (Người 4, mũi A, B)
+
+Mục tiêu: bão login không kéo chậm luồng đọc; quá tải thì trả lỗi nhanh thay vì treo; xử lý SEC-01, SEC-02, SEC-05.
+
+- **Bulkhead BCrypt** (`platform/security/HashingBulkhead.java`): tối đa nửa số vCPU phép băm chạy song song; hàng đợi đầy thì trả `503 LOGIN_BUSY` + `Retry-After`. Cấu hình bằng `AUTH_LOGIN_HASH_CONCURRENCY`, `AUTH_LOGIN_HASH_QUEUE`, `AUTH_LOGIN_HASH_MAX_WAIT`. BCrypt giữ cost 10.
+- **Rate limiter** (`InMemoryLoginStore`): `ConcurrentHashMap.compute` thay `synchronized` toàn cục.
+- **Timeout:** Hikari chờ kết nối 3 s, transaction 10 s, Tomcat `max-connections`/`accept-count`. Hết tài nguyên thì trả `503 SERVICE_UNAVAILABLE`.
+- **Bảo mật:** swagger-ui 5.36.0, header CSP trên mọi response, profile `prod` (`SPRING_PROFILES_ACTIVE=prod`) tắt Swagger, `/error` trả body lỗi chuẩn.
+- **Mở rộng ngang:** `docker compose -f compose.yaml -f compose.scale.yaml up --build` chạy 2 backend sau Nginx, rate limiter dùng chung qua Redis (`AUTH_LOGIN_STORE=redis`).
+
+Số đo local (Kaggle còn chờ): khi 100 luồng login chạy song song, browse P95 giảm từ 9,9 s xuống 430 ms. Xem `docs/phase2/ADR-04-auth-do-san-sang-bao-mat.md` và `kaggle/results/phase2-auth-resilience/`.
+
+### 8.3 Chạy thử nghiệm
 
 - **Unit & Architecture Test (không yêu cầu Docker):**
   ```sh
@@ -255,8 +267,9 @@ Sửa 5 lỗi đồng thời ghi trong `docs/architecture-single-restaurant.md`:
   ./mvnw test -Dtest='org.example.consistency.*'
   ```
 - **Kiểm thử tải trên Kaggle CPU:** kịch bản k6 mới trong `kaggle/script/`, số liệu lưu `kaggle/results/phase2-<tên>/`.
+- **Login + browse song song:** `k6 run scripts/k6/login-browse.js` (cần nới `AUTH_LOGIN_EMAIL_LIMIT`, `AUTH_LOGIN_IP_LIMIT`).
 
-### 8.3 Flash Sale (Người 2)
+### 8.4 Flash Sale (Người 2)
 
 | Method | Endpoint | Quyền | Kết quả |
 | --- | --- | --- | --- |
@@ -273,7 +286,7 @@ Mỗi yêu cầu mua một suất. Khi hủy đơn thành công, hệ thống ho
 
 Chạy `./mvnw test -Dtest=FlashSaleIntegrationTest` với Docker để kiểm tra tranh mua 50 suất bằng 200 yêu cầu và phục hồi sau khi RabbitMQ gián đoạn. Script benchmark đọc hiện có tắt Flash Sale, thông báo và báo cáo bán hàng để chạy đúng workload đã dùng trước đó.
 
-### 8.4 Thông báo trong app (Người 2)
+### 8.5 Thông báo trong app (Người 2)
 
 Khách nhận thông báo khi có kết quả Flash Sale và khi đơn hàng đổi trạng thái. Khách có thể tích hợp hai API sau vào màn hình thông báo.
 
@@ -286,7 +299,7 @@ Khách nhận thông báo khi có kết quả Flash Sale và khi đơn hàng đ�
 
 **Transactional Outbox** ghi sự kiện trong giao dịch cập nhật đơn hoặc kết quả Flash Sale. Relay đọc các sự kiện đã commit và xóa từng bản ghi sau khi RabbitMQ xác nhận đã định tuyến. Worker lưu hộp thư theo ID sự kiện, giúp phát lại an toàn và giữ nguyên dấu đã đọc. Worker ngừng hoạt động tạm thời có thể xử lý tiếp sau khi chạy lại. Thông điệp vượt số lần thử nằm trong `byteme.customer-notifications.dead` để vận hành kiểm tra và phát lại.
 
-### 8.5 CQRS cho báo cáo bán hàng (Người 2)
+### 8.6 CQRS cho báo cáo bán hàng (Người 2)
 
 `GET /api/reports/sales/daily?from=2026-09-26&to=2026-09-30` dành cho ADMIN. Khoảng ngày theo UTC, tính cả hai đầu và tối đa 366 ngày. API trả các ngày đã có đơn hoàn tất. Mỗi dòng có `completedOrders`, `unitsSold` và `completedOrderValue` tính bằng VND theo số lượng và đơn giá đã lưu lúc đặt. ByteMe ghi nhận giá trị đơn hoàn tất theo trạng thái đơn hàng.
 
