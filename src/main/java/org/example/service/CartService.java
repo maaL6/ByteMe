@@ -103,10 +103,8 @@ public class CartService {
 
     @Transactional
     public void clearCart(long userId) {
-        cartRepository.findByUserId(userId).ifPresent(cart -> {
-            cart.getItems().clear();
-            cartRepository.saveChanges(cart);
-        });
+        // Một câu DELETE; hàng giỏ đã được khóa bởi getItemsForCheckout trong cùng transaction.
+        cartRepository.deleteItemsOfUser(userId);
     }
 
     private CartDto toCartDto(Cart cart) {

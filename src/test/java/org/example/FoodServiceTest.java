@@ -1,5 +1,7 @@
 package org.example;
 
+import org.example.dto.FoodDto;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -141,10 +143,34 @@ class FoodServiceTest {
     }
 
     @Test void releaseStockRestoresEvenForInactiveFood() {
-        var food = food(2, 1, "INACTIVE");
-        when(foods.findById(2L)).thenReturn(Optional.of(food));
+        // Hoàn kho là một câu UPDATE không lọc trạng thái (áp dụng cả món đã ngừng bán).
+        when(foods.incrementStock(2L, 3)).thenReturn(1);
         service.releaseStock(2, 3);
-        assertEquals(4, food.getStockQuantity());
+        verify(foods).incrementStock(2L, 3);
         assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.releaseStock(3, 1));
+    }
+
+    @Test void reserveCartUsesAtomicUpdateInIdOrderAndFallsBackToLockedCheck() {
+        var quantities = new java.util.LinkedHashMap<Long, Integer>();
+        quantities.put(5L, 1);
+        quantities.put(1L, 2);
+        quantities.put(2L, 1);
+        when(foods.decrementStock(1L, 2)).thenReturn(1);
+        when(foods.decrementStock(5L, 1)).thenReturn(1);
+        when(foods.decrementStock(2L, 1)).thenReturn(0); // món 2 ngừng bán -> đường chậm báo đúng lỗi
+        when(foods.findByIdForUpdate(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
+        assertError(BusinessException.Type.CONFLICT, "FOOD_UNAVAILABLE", () -> service.reserveStock(quantities));
+        var order = inOrder(foods);
+        order.verify(foods).decrementStock(1L, 2);
+        order.verify(foods).decrementStock(2L, 1);
+        verify(foods, never()).decrementStock(5L, 1);
+
+        when(foods.decrementStock(2L, 1)).thenReturn(1);
+        when(foods.findSnapshots(List.of(1L, 2L, 5L))).thenReturn(List.of(
+                FoodDto.fromEntity(food(1, 3, "ACTIVE")), FoodDto.fromEntity(food(2, 4, "ACTIVE")),
+                FoodDto.fromEntity(food(5, 0, "ACTIVE"))));
+        var snapshots = service.reserveStock(quantities);
+        assertEquals(java.util.Set.of(1L, 2L, 5L), snapshots.keySet());
+        assertEquals("Phở", snapshots.get(1L).name());
     }
 }

@@ -40,7 +40,11 @@ public class SecurityConfiguration {
     @Bean @Order(2) SecurityFilterChain protectedApi(HttpSecurity http,ObjectMapper json) throws Exception {
         headers(http);
         return http.csrf(csrf->csrf.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-          .authorizeHttpRequests(auth->auth.requestMatchers("/error", "/openapi.yaml","/swagger-ui.html","/swagger-ui/**", "/v3/api-docs/swagger-config", "/actuator/health", "/actuator/health/**").permitAll()
+          .authorizeHttpRequests(auth->auth
+              // Pha 2 (ADR-01): metrics chỉ cho tiến trình trên cùng máy (bộ benchmark), không mở ra ngoài.
+              .requestMatchers("/actuator/prometheus").access((authentication, context) ->
+                  new org.springframework.security.authorization.AuthorizationDecision(isLoopback(context.getRequest().getRemoteAddr())))
+              .requestMatchers("/error", "/openapi.yaml","/swagger-ui.html","/swagger-ui/**", "/v3/api-docs/swagger-config", "/actuator/health", "/actuator/health/**").permitAll()
               .requestMatchers(HttpMethod.GET, "/api/foods", "/api/foods/**").permitAll()
               .requestMatchers(HttpMethod.POST, "/api/foods").hasRole("ADMIN")
               .requestMatchers(HttpMethod.PUT, "/api/foods/*").hasRole("ADMIN")
@@ -63,5 +67,11 @@ public class SecurityConfiguration {
               s.setStatus(403);s.setContentType("application/json");s.setHeader("Cache-Control","no-store");
               json.writeValue(s.getOutputStream(),new ApiError(403,"FORBIDDEN","Không có quyền truy cập.",r.getRequestURI()));
           })).build();
+    }
+
+    // Tomcat luôn trả địa chỉ IP dạng chuỗi số (không tra DNS).
+    static boolean isLoopback(String address) {
+        return address != null && (address.startsWith("127.") || address.equals("::1")
+                || address.equals("0:0:0:0:0:0:0:1"));
     }
 }

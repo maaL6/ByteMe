@@ -9,15 +9,35 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       connection-init-sql: SET time_zone = '+00:00'
-      maximum-pool-size: 50
-      minimum-idle: 10
+      maximum-pool-size: ${DB_POOL_MAX:50}
+      minimum-idle: ${DB_POOL_MIN_IDLE:10}
       # MySQL cùng máy với ứng dụng trên 4 vCPU: pool lớn hơn mặc định (10) để ít chờ kết nối hơn.
       # Hết kết nối thì chờ tối đa 3 s (mặc định Hikari 30 s) rồi trả 503 thay vì treo request.
       connection-timeout: ${DB_CONNECTION_TIMEOUT:3000}
+      # --- Pha 2 (ADR-05): giảm số lượt gửi-nhận với MySQL cho mỗi transaction ---
+      # Kết nối mở sẵn ở chế độ autocommit=false (Hibernate được báo qua
+      # provider_disables_autocommit) -> bỏ "SET autocommit=0/1" quanh mỗi transaction.
+      auto-commit: false
+      # READ COMMITTED: không khóa khoảng (gap/next-key) khi đọc-quét chỉ mục, loại deadlock giữa
+      # thêm giỏ và checkout. Tính nhất quán dựa trên khóa hàng tường minh + UPDATE có điều kiện.
+      transaction-isolation: ${DB_ISOLATION:TRANSACTION_READ_COMMITTED}
       data-source-properties:
         # Connector/J: mở socket tới MySQL tối đa 3 s; một lần đọc socket tối đa 30 s.
         connectTimeout: ${DB_CONNECT_TIMEOUT:3000}
         socketTimeout: ${DB_SOCKET_TIMEOUT:30000}
+        # Driver nhớ trạng thái phiên cục bộ, không gửi lại SET khi giá trị không đổi.
+        useLocalSessionState: true
+        useLocalTransactionState: true
+        # @Transactional(readOnly) không gửi "SET SESSION TRANSACTION READ ONLY/READ WRITE".
+        readOnlyPropagatesToServer: false
+        # Prepared statement phía server + cache: MySQL không phải phân tích lại câu SQL.
+        useServerPrepStmts: true
+        cachePrepStmts: true
+        prepStmtCacheSize: 256
+        prepStmtCacheSqlLimit: 2048
+        cacheResultSetMetadata: true
+        cacheServerConfiguration: true
+        maintainTimeStats: false
   jackson:
     deserialization:
       # Enum phải gửi bằng tên (DINE_IN, CASH...); 0 hoặc "0" trả 400 thay vì bị hiểu là ordinal.
@@ -30,6 +50,7 @@ spring:
       ddl-auto: none
     properties:
       hibernate.jdbc.time_zone: UTC
+      hibernate.connection.provider_disables_autocommit: true
   transaction:
     # Transaction mặc định chạy tối đa 10 s; quá hạn thì rollback và trả 503.
     default-timeout: ${TX_DEFAULT_TIMEOUT:10s}
@@ -60,11 +81,24 @@ auth:
     hash-max-wait: ${AUTH_LOGIN_HASH_MAX_WAIT:1s}
     # Bộ đếm rate limiter: memory (một instance) hoặc redis (nhiều instance, xem compose.scale.yaml).
     store: ${AUTH_LOGIN_STORE:memory}
+    # Pha 2 (ADR-06): nhớ kết quả xác thực đúng trong RAM (HMAC, khóa ngẫu nhiên mỗi tiến trình).
+    # 0s = tắt. Đổi mật khẩu tự vô hiệu mục cũ vì khóa cache là hash đã lưu.
+    verified-cache-ttl: ${AUTH_VERIFIED_CACHE_TTL:5m}
+    verified-cache-max-entries: ${AUTH_VERIFIED_CACHE_MAX_ENTRIES:10000}
 management:
   health:
     redis:
       # Mặc định không dùng Redis; compose.scale.yaml bật lại khi auth.login.store=redis.
       enabled: ${MANAGEMENT_HEALTH_REDIS_ENABLED:false}
+  # Pha 2 (ADR-01): số đo phía server cho benchmark. /actuator/prometheus chỉ trả lời request từ
+  # loopback (SecurityConfiguration); số theo URI dùng mẫu route nên không phình theo ID.
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    tags:
+      application: byteme
 server:
   port: ${SERVER_PORT:8080}
   tomcat:

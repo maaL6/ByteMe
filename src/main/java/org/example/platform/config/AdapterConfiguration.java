@@ -38,7 +38,16 @@ public class AdapterConfiguration {
         });
         return bulkhead;
     }
-    @Bean PasswordHasher passwordHasher(HashingBulkhead bulkhead) { return new BulkheadPasswordHasher(new BCryptPasswordHasher(),bulkhead); }
+    // Pha 2 (ADR-06): Cache(Bulkhead(BCrypt)). Lần đăng nhập khớp cache kết quả xác thực đúng không phải
+    // xếp hàng chờ permit băm; lần không khớp mới đi qua bulkhead. TTL = 0 tắt cache.
+    @Bean PasswordHasher passwordHasher(HashingBulkhead bulkhead,
+            @Value("${auth.login.verified-cache-ttl:5m}") Duration ttl,
+            @Value("${auth.login.verified-cache-max-entries:10000}") int maxEntries,
+            ObjectProvider<MeterRegistry> meters) {
+        PasswordHasher guarded = new BulkheadPasswordHasher(new BCryptPasswordHasher(), bulkhead);
+        if (ttl.isZero() || ttl.isNegative()) return guarded;
+        return new VerifiedCredentialCache(guarded, ttl, maxEntries, meters.getIfAvailable());
+    }
     @Bean RSAKey rsaKey(@Value("${auth.private-key-file}") String privateFile,@Value("${auth.public-key-file}") String publicFile) throws Exception {
         var factory=KeyFactory.getInstance("RSA");
         var pub=(RSAPublicKey)factory.generatePublic(new X509EncodedKeySpec(pem(publicFile)));
