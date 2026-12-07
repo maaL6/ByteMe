@@ -14,11 +14,12 @@ import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
 import org.example.service.FoodService;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 class FoodServiceTest {
     private final FoodRepository foods = mock(FoodRepository.class);
     private final CategoryRepository categories = mock(CategoryRepository.class);
-    private final FoodService service = new FoodService(foods, categories);
+    private final FoodService service = new FoodService(foods, categories, mock(ApplicationEventPublisher.class));
 
     private static FoodRequest request(String name) {
         return request(1L, name);
@@ -72,7 +73,11 @@ class FoodServiceTest {
 
     @Test void createUsesDefaultsAndChecksNameAcrossWholeMenu() {
         when(categories.existsById(1L)).thenReturn(true);
-        when(foods.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(foods.save(any())).thenAnswer(call -> {
+            Food food = call.getArgument(0);
+            food.setId(7L);
+            return food;
+        });
 
         var created = service.createFood(request("  Cơm Gà "));
         assertEquals("Cơm Gà", created.name());
@@ -118,7 +123,7 @@ class FoodServiceTest {
 
     @Test void reserveStockChecksAndDecrements() {
         var food = food(1, 5, "ACTIVE");
-        when(foods.findById(1L)).thenReturn(Optional.of(food));
+        when(foods.findByIdForUpdate(1L)).thenReturn(Optional.of(food));
         var snapshot = service.reserveStock(1, 5);
         assertEquals(0, food.getStockQuantity());
         assertEquals("Phở", snapshot.name());
@@ -126,14 +131,14 @@ class FoodServiceTest {
         assertError(BusinessException.Type.CONFLICT, "INSUFFICIENT_STOCK", () -> service.reserveStock(1, 1));
         assertEquals(0, food.getStockQuantity());
 
-        when(foods.findById(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
+        when(foods.findByIdForUpdate(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
         assertError(BusinessException.Type.CONFLICT, "FOOD_UNAVAILABLE", () -> service.reserveStock(2, 1));
         assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.reserveStock(3, 1));
     }
 
     @Test void checkoutErrorsNameTheFood() {
-        when(foods.findById(1L)).thenReturn(Optional.of(food(1, 0, "ACTIVE")));
-        when(foods.findById(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
+        when(foods.findByIdForUpdate(1L)).thenReturn(Optional.of(food(1, 0, "ACTIVE")));
+        when(foods.findByIdForUpdate(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
         assertEquals("Món \"Phở\" không đủ tồn kho.",
                 assertThrows(BusinessException.class, () -> service.reserveStock(1, 1)).getMessage());
         assertEquals("Món \"Phở\" đã ngừng bán.",

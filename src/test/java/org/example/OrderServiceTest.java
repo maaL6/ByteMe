@@ -16,8 +16,10 @@ import org.example.dto.FoodDto;
 import org.example.service.FoodService;
 import org.example.dto.*;
 import org.example.entity.*;
+import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
 import org.example.service.OrderService;
+import org.example.service.OrderEventPublisher;
 import org.example.shared.api.Role;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -36,7 +38,9 @@ class OrderServiceTest {
         orders = mock(OrderRepository.class);
         carts = mock(CartService.class);
         foods = mock(FoodService.class);
-        service = new OrderService(orders, carts, foods, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new OrderService(orders, mock(OrderReadRepository.class), carts, foods,
+                mock(OrderEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+        when(orders.cancelIf(anyLong(), any(), any(), any(), anySet())).thenReturn(1);
     }
 
     static CreateOrderRequest dineIn() {
@@ -95,8 +99,9 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("155000.00"), result.totalAmount());
         var sequence = inOrder(carts, foods, orders);
         sequence.verify(carts).getItemsForCheckout(4);
-        sequence.verify(foods).reserveStock(5, 1);
+        // Trừ kho theo thứ tự mã món tăng dần (1 trước 5) để khóa không deadlock.
         sequence.verify(foods).reserveStock(1, 2);
+        sequence.verify(foods).reserveStock(5, 1);
         sequence.verify(orders).save(any());
         sequence.verify(carts).clearCart(4);
     }

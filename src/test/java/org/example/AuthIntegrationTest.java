@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 @org.springframework.test.context.ActiveProfiles("test")
 @org.springframework.context.annotation.Import(AuthIntegrationTest.OtherModuleController.class)
-@SpringBootTest @AutoConfigureMockMvc(print=MockMvcPrint.NONE) @Testcontainers
+@SpringBootTest(properties = "spring.cache.type=none") @AutoConfigureMockMvc(print=MockMvcPrint.NONE) @Testcontainers
 class AuthIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL=new MySQLContainer<>("mysql:8.4")
         .withDatabaseName("auth_integration").withInitScript("db/schema.sql");

@@ -1,0 +1,122 @@
+{
+  "orders/None/plain": {
+    "count": "33333",
+    "medianMs": 51.59,
+    "plan": "-> Aggregate: count(o.id)  (cost=9799 rows=1) (actual time=52.5..52.5 rows=1 loops=1)\n    -> Filter: (o.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=4952 rows=48475) (actual time=8.2..50.7 rows=33333 loops=1)\n        -> Covering index scan on o using ix_orders_status_created_id  (cost=4952 rows=48475) (actual time=0.154..12 rows=50000 loops=1)",
+    "sql": "SELECT count(o.id) FROM orders o WHERE o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING')"
+  },
+  "orders/None/union": {
+    "count": "33333",
+    "medianMs": 29.168,
+    "plan": "-> Aggregate: sum(totals.total)  (cost=11980..11980 rows=1) (actual time=17.3..17.3 rows=1 loops=1)\n    -> Table scan on totals  (cost=11978..11980 rows=4) (actual time=17.3..17.3 rows=4 loops=1)\n        -> Union all materialize  (cost=11977..11977 rows=4) (actual time=17.3..17.3 rows=4 loops=1)\n            -> Aggregate: count(0)  (cost=3072 rows=1) (actual time=4.01..4.01 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='PENDING')  (cost=1560 rows=15116) (actual time=1.01..3.67 rows=8334 loops=1)\n            -> Aggregate: count(0)  (cost=2910 rows=1) (actual time=3.81..3.81 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='CONFIRMED')  (cost=1478 rows=14320) (actual time=0.454..3.43 rows=8333 loops=1)\n            -> Aggregate: count(0)  (cost=2999 rows=1) (actual time=4.74..4.74 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='PROCESSING')  (cost=1523 rows=14756) (actual time=0.683..4.41 rows=8333 loops=1)\n            -> Aggregate: count(0)  (cost=2996 rows=1) (actual time=4.74..4.74 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='SHIPPING')  (cost=1522 rows=14744) (actual time=0.634..4.4 rows=8333 loops=1)",
+    "sql": "SELECT sum(total) FROM (SELECT count(*) total FROM orders o WHERE o.status = 'PENDING' UNION ALL SELECT count(*) total FROM orders o WHERE o.status = 'CONFIRMED' UNION ALL SELECT count(*) total FROM orders o WHERE o.status = 'PROCESSING' UNION ALL SELECT count(*) total FROM orders o WHERE o.status = 'SHIPPING' ) totals"
+  },
+  "orders/None/exact-complement": {
+    "count": "33333",
+    "medianMs": 18.045,
+    "plan": "-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=310e-6..360e-6 rows=1 loops=1)\n-> Select #2 (subquery in projection; run only once)\n    -> Count rows in o  (actual time=7.05..7.05 rows=1 loops=1)\n-> Select #3 (subquery in projection; run only once)\n    -> Aggregate: count(0)  (cost=7350 rows=1) (actual time=12.2..12.2 rows=1 loops=1)\n        -> Filter: (o.`status` not in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=4926 rows=24241) (actual time=0.279..11.4 rows=16667 loops=1)\n            -> Covering index range scan on o using ix_orders_status_created_id over (status < 'CONFIRMED') OR ('CONFIRMED' < status < 'PENDING') OR (3 more)  (cost=4926 rows=24241) (actual time=0.277..5.69 rows=16667 loops=1)",
+    "sql": "SELECT (SELECT count(*) FROM orders o WHERE TRUE) - (SELECT count(*) FROM orders o WHERE o.status NOT IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING'))"
+  },
+  "orders/None/json-eq-cover": {
+    "count": "33333",
+    "medianMs": 20.199,
+    "plan": "-> Aggregate: count(0)  (cost=4287 rows=1) (actual time=31.8..31.8 rows=1 loops=1)\n    -> Nested loop inner join  (cost=2348 rows=19390) (actual time=0.367..29.8 rows=33333 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0187..0.0291 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0176..0.0239 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=q.`status`)  (cost=688 rows=9695) (actual time=0.649..6.7 rows=8333 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN orders o FORCE INDEX(ix_orders_status_type) ON o.status=q.status WHERE TRUE"
+  },
+  "orders/None/json-eq-old": {
+    "count": "33333",
+    "medianMs": 21.058,
+    "plan": "-> Aggregate: count(0)  (cost=3943 rows=1) (actual time=26.7..26.7 rows=1 loops=1)\n    -> Nested loop inner join  (cost=2004 rows=19390) (actual time=0.582..25.2 rows=33333 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0218..0.0283 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0208..0.0245 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_created_id (status=q.`status`)  (cost=516 rows=9695) (actual time=0.576..5.7 rows=8333 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN orders o ON o.status=q.status WHERE TRUE"
+  },
+  "orders/DELIVERY/plain": {
+    "count": "16667",
+    "medianMs": 50.393,
+    "plan": "-> Aggregate: count(o.id)  (cost=10007 rows=1) (actual time=48.2..48.2 rows=1 loops=1)\n    -> Filter: ((o.order_type = 'DELIVERY') and (o.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=6888 rows=31187) (actual time=1.47..47.4 rows=16667 loops=1)\n        -> Covering index range scan on o using ix_orders_status_type over (status = 'CONFIRMED' AND order_type = 'DELIVERY') OR (status = 'PENDING' AND order_type = 'DELIVERY') OR (2 more)  (cost=6888 rows=31187) (actual time=1.46..28.2 rows=16667 loops=1)",
+    "sql": "SELECT count(o.id) FROM orders o WHERE o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING') AND o.order_type='DELIVERY'"
+  },
+  "orders/DELIVERY/union": {
+    "count": "16667",
+    "medianMs": 35.01,
+    "plan": "-> Aggregate: sum(totals.total)  (cost=1213..1213 rows=1) (actual time=49.7..49.7 rows=1 loops=1)\n    -> Table scan on totals  (cost=1210..1212 rows=4) (actual time=49.7..49.7 rows=4 loops=1)\n        -> Union all materialize  (cost=1210..1210 rows=4) (actual time=49.7..49.7 rows=4 loops=1)\n            -> Aggregate: count(0)  (cost=1.42 rows=1) (actual time=0.0264..0.0264 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_type (status='PENDING', order_type='DELIVERY')  (cost=1.22 rows=2) (actual time=0.0207..0.0245 rows=2 loops=1)\n            -> Aggregate: count(0)  (cost=599 rows=1) (actual time=24.6..24.6 rows=1 loops=1)\n                -> Filter: (o.order_type = 'DELIVERY')  (cost=456 rows=1432) (actual time=1.64..24.2 rows=8332 loops=1)\n                    -> Index lookup on o using ix_orders_status_created_id (status='CONFIRMED')  (cost=456 rows=14320) (actual time=1.64..19.8 rows=8333 loops=1)\n            -> Aggregate: count(0)  (cost=1.2 rows=1) (actual time=0.0206..0.0208 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_type (status='PROCESSING', order_type='DELIVERY')  (cost=1.1 rows=1) (actual time=0.0189..0.0189 rows=0 loops=1)\n            -> Aggregate: count(0)  (cost=608 rows=1) (actual time=25.1..25.1 rows=1 loops=1)\n                -> Filter: (o.order_type = 'DELIVERY')  (cost=460 rows=1474) (actual time=1.75..24.6 rows=8333 loops=1)\n                    -> Index lookup on o using ix_orders_status_created_id (status='SHIPPING')  (cost=460 rows=14744) (actual time=1.75..20.2 rows=8333 loops=1)",
+    "sql": "SELECT sum(total) FROM (SELECT count(*) total FROM orders o WHERE o.status = 'PENDING' AND o.order_type='DELIVERY' UNION ALL SELECT count(*) total FROM orders o WHERE o.status = 'CONFIRMED' AND o.order_type='DELIVERY' UNION ALL SELECT count(*) total FROM orders o WHERE o.status = 'PROCESSING' AND o.order_type='DELIVERY' UNION ALL SELECT count(*) total FROM orders o WHERE o.status = 'SHIPPING' AND o.order_type='DELIVERY' ) totals"
+  },
+  "orders/DELIVERY/exact-complement": {
+    "count": "16667",
+    "medianMs": 33.016,
+    "plan": "-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=189e-6..239e-6 rows=1 loops=1)\n-> Select #2 (subquery in projection; run only once)\n    -> Aggregate: count(0)  (cost=5437 rows=1) (actual time=18.6..18.6 rows=1 loops=1)\n        -> Filter: (o.order_type = 'DELIVERY')  (cost=4952 rows=4848) (actual time=0.11..17.6 rows=25000 loops=1)\n            -> Covering index scan on o using ix_orders_status_type  (cost=4952 rows=48475) (actual time=0.108..6.79 rows=50000 loops=1)\n-> Select #3 (subquery in projection; run only once)\n    -> Aggregate: count(0)  (cost=5593 rows=1) (actual time=7.99..7.99 rows=1 loops=1)\n        -> Filter: ((o.order_type = 'DELIVERY') and (o.`status` not in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=5350 rows=2424) (actual time=0.115..7.7 rows=8333 loops=1)\n            -> Covering index range scan on o using ix_orders_status_type over (status < 'CONFIRMED') OR ('CONFIRMED' < status < 'PENDING') OR (3 more)  (cost=5350 rows=24241) (actual time=0.112..3.44 rows=16667 loops=1)",
+    "sql": "SELECT (SELECT count(*) FROM orders o WHERE TRUE AND o.order_type='DELIVERY') - (SELECT count(*) FROM orders o WHERE o.status NOT IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING') AND o.order_type='DELIVERY')"
+  },
+  "orders/DELIVERY/json-eq-cover": {
+    "count": "16667",
+    "medianMs": 18.09,
+    "plan": "-> Aggregate: count(0)  (cost=2382 rows=1) (actual time=21.3..21.3 rows=1 loops=1)\n    -> Nested loop inner join  (cost=1305 rows=10772) (actual time=0.046..20.5 rows=16667 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0193..0.0226 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0182..0.0201 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=q.`status`, order_type='DELIVERY')  (cost=382 rows=5386) (actual time=0.285..4.83 rows=4167 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN orders o FORCE INDEX(ix_orders_status_type) ON o.status=q.status WHERE TRUE AND o.order_type='DELIVERY'"
+  },
+  "orders/DELIVERY/json-eq-old": {
+    "count": "16667",
+    "medianMs": 19.289,
+    "plan": "-> Aggregate: count(0)  (cost=2382 rows=1) (actual time=21.1..21.1 rows=1 loops=1)\n    -> Nested loop inner join  (cost=1305 rows=10772) (actual time=0.0649..20.4 rows=16667 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0294..0.032 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0283..0.0299 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=q.`status`, order_type='DELIVERY')  (cost=382 rows=5386) (actual time=0.325..4.79 rows=4167 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN orders o ON o.status=q.status WHERE TRUE AND o.order_type='DELIVERY'"
+  },
+  "queue_sparse/None/plain": {
+    "count": "666",
+    "medianMs": 2.267,
+    "plan": "-> Aggregate: count(o.id)  (cost=202 rows=1) (actual time=1.61..1.61 rows=1 loops=1)\n    -> Filter: (o.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=136 rows=666) (actual time=0.0988..1.58 rows=666 loops=1)\n        -> Covering index range scan on o using ix_orders_status_created_id over (status = 'CONFIRMED') OR (status = 'PENDING') OR (2 more)  (cost=136 rows=666) (actual time=0.096..0.862 rows=666 loops=1)",
+    "sql": "SELECT count(o.id) FROM queue_sparse o WHERE o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING')"
+  },
+  "queue_sparse/None/union": {
+    "count": "666",
+    "medianMs": 0.981,
+    "plan": "-> Aggregate: sum(totals.total)  (cost=140..140 rows=1) (actual time=0.466..0.466 rows=1 loops=1)\n    -> Table scan on totals  (cost=137..139 rows=4) (actual time=0.462..0.463 rows=4 loops=1)\n        -> Union all materialize  (cost=137..137 rows=4) (actual time=0.461..0.461 rows=4 loops=1)\n            -> Aggregate: count(0)  (cost=34.2 rows=1) (actual time=0.113..0.114 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='PENDING')  (cost=17.5 rows=167) (actual time=0.0429..0.106 rows=167 loops=1)\n            -> Aggregate: count(0)  (cost=34.2 rows=1) (actual time=0.103..0.103 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='CONFIRMED')  (cost=17.5 rows=167) (actual time=0.0335..0.0973 rows=167 loops=1)\n            -> Aggregate: count(0)  (cost=34 rows=1) (actual time=0.0972..0.0973 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='PROCESSING')  (cost=17.4 rows=166) (actual time=0.0246..0.0912 rows=166 loops=1)\n            -> Aggregate: count(0)  (cost=34 rows=1) (actual time=0.0907..0.0907 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_created_id (status='SHIPPING')  (cost=17.4 rows=166) (actual time=0.0267..0.0847 rows=166 loops=1)",
+    "sql": "SELECT sum(total) FROM (SELECT count(*) total FROM queue_sparse o WHERE o.status = 'PENDING' UNION ALL SELECT count(*) total FROM queue_sparse o WHERE o.status = 'CONFIRMED' UNION ALL SELECT count(*) total FROM queue_sparse o WHERE o.status = 'PROCESSING' UNION ALL SELECT count(*) total FROM queue_sparse o WHERE o.status = 'SHIPPING' ) totals"
+  },
+  "queue_sparse/None/exact-complement": {
+    "count": "666",
+    "medianMs": 32.758,
+    "plan": "-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=320e-6..450e-6 rows=1 loops=1)\n-> Select #2 (subquery in projection; run only once)\n    -> Count rows in o  (actual time=7.33..7.33 rows=1 loops=1)\n-> Select #3 (subquery in projection; run only once)\n    -> Aggregate: count(0)  (cost=7549 rows=1) (actual time=26.5..26.5 rows=1 loops=1)\n        -> Filter: (o.`status` not in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=5060 rows=24898) (actual time=0.328..24.6 rows=49334 loops=1)\n            -> Covering index range scan on o using ix_orders_status_created_id over (status < 'CONFIRMED') OR ('CONFIRMED' < status < 'PENDING') OR (3 more)  (cost=5060 rows=24898) (actual time=0.326..12 rows=49334 loops=1)",
+    "sql": "SELECT (SELECT count(*) FROM queue_sparse o WHERE TRUE) - (SELECT count(*) FROM queue_sparse o WHERE o.status NOT IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING'))"
+  },
+  "queue_sparse/None/json-eq-cover": {
+    "count": "666",
+    "medianMs": 0.859,
+    "plan": "-> Aggregate: count(0)  (cost=5112 rows=1) (actual time=0.607..0.607 rows=1 loops=1)\n    -> Nested loop inner join  (cost=2622 rows=24894) (actual time=0.135..0.577 rows=666 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0234..0.0254 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.022..0.0235 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=q.`status`)  (cost=687 rows=12447) (actual time=0.1..0.116 rows=166 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN queue_sparse o FORCE INDEX(ix_orders_status_type) ON o.status=q.status WHERE TRUE"
+  },
+  "queue_sparse/None/json-eq-old": {
+    "count": "666",
+    "medianMs": 0.898,
+    "plan": "-> Aggregate: count(0)  (cost=4050 rows=1) (actual time=0.62..0.62 rows=1 loops=1)\n    -> Nested loop inner join  (cost=2059 rows=19915) (actual time=0.155..0.589 rows=666 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0328..0.035 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0316..0.033 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_created_id (status=q.`status`)  (cost=530 rows=9958) (actual time=0.109..0.126 rows=166 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN queue_sparse o ON o.status=q.status WHERE TRUE"
+  },
+  "queue_sparse/DELIVERY/plain": {
+    "count": "334",
+    "medianMs": 2.11,
+    "plan": "-> Aggregate: count(o.id)  (cost=102 rows=1) (actual time=1.37..1.37 rows=1 loops=1)\n    -> Filter: ((o.order_type = 'DELIVERY') and (o.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=69 rows=335) (actual time=0.106..1.35 rows=334 loops=1)\n        -> Covering index range scan on o using ix_orders_status_type over (status = 'CONFIRMED' AND order_type = 'DELIVERY') OR (status = 'PENDING' AND order_type = 'DELIVERY') OR (2 more)  (cost=69 rows=335) (actual time=0.101..0.838 rows=334 loops=1)",
+    "sql": "SELECT count(o.id) FROM queue_sparse o WHERE o.status IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING') AND o.order_type='DELIVERY'"
+  },
+  "queue_sparse/DELIVERY/union": {
+    "count": "334",
+    "medianMs": 1.025,
+    "plan": "-> Aggregate: sum(totals.total)  (cost=73.1..73.1 rows=1) (actual time=0.367..0.367 rows=1 loops=1)\n    -> Table scan on totals  (cost=70.8..72.7 rows=4) (actual time=0.364..0.364 rows=4 loops=1)\n        -> Union all materialize  (cost=70.1..70.1 rows=4) (actual time=0.362..0.362 rows=4 loops=1)\n            -> Aggregate: count(0)  (cost=0.45 rows=1) (actual time=0.0155..0.0156 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_type (status='PENDING', order_type='DELIVERY')  (cost=0.35 rows=1) (actual time=0.0117..0.0141 rows=1 loops=1)\n            -> Aggregate: count(0)  (cost=34.5 rows=1) (actual time=0.183..0.183 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_type (status='CONFIRMED', order_type='DELIVERY')  (cost=17.8 rows=167) (actual time=0.0239..0.176 rows=167 loops=1)\n            -> Aggregate: count(0)  (cost=0.45 rows=1) (actual time=0.00935..0.00952 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_type (status='PROCESSING', order_type='DELIVERY')  (cost=0.35 rows=1) (actual time=0.00806..0.00806 rows=0 loops=1)\n            -> Aggregate: count(0)  (cost=34.3 rows=1) (actual time=0.134..0.134 rows=1 loops=1)\n                -> Covering index lookup on o using ix_orders_status_type (status='SHIPPING', order_type='DELIVERY')  (cost=17.7 rows=166) (actual time=0.0306..0.127 rows=166 loops=1)",
+    "sql": "SELECT sum(total) FROM (SELECT count(*) total FROM queue_sparse o WHERE o.status = 'PENDING' AND o.order_type='DELIVERY' UNION ALL SELECT count(*) total FROM queue_sparse o WHERE o.status = 'CONFIRMED' AND o.order_type='DELIVERY' UNION ALL SELECT count(*) total FROM queue_sparse o WHERE o.status = 'PROCESSING' AND o.order_type='DELIVERY' UNION ALL SELECT count(*) total FROM queue_sparse o WHERE o.status = 'SHIPPING' AND o.order_type='DELIVERY' ) totals"
+  },
+  "queue_sparse/DELIVERY/exact-complement": {
+    "count": "334",
+    "medianMs": 51.059,
+    "plan": "-> Rows fetched before execution  (cost=0..0 rows=1) (actual time=310e-6..450e-6 rows=1 loops=1)\n-> Select #2 (subquery in projection; run only once)\n    -> Aggregate: count(0)  (cost=5581 rows=1) (actual time=22.9..22.9 rows=1 loops=1)\n        -> Filter: (o.order_type = 'DELIVERY')  (cost=5083 rows=4979) (actual time=0.095..21.7 rows=25000 loops=1)\n            -> Covering index scan on o using ix_orders_status_type  (cost=5083 rows=49788) (actual time=0.0926..7.65 rows=50000 loops=1)\n-> Select #3 (subquery in projection; run only once)\n    -> Aggregate: count(0)  (cost=5359 rows=1) (actual time=39.2..39.2 rows=1 loops=1)\n        -> Filter: ((o.order_type = 'DELIVERY') and (o.`status` not in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=5110 rows=2490) (actual time=0.12..38.1 rows=24666 loops=1)\n            -> Covering index range scan on o using ix_orders_status_type over (status < 'CONFIRMED') OR ('CONFIRMED' < status < 'PENDING') OR (3 more)  (cost=5110 rows=24898) (actual time=0.116..17.6 rows=49334 loops=1)",
+    "sql": "SELECT (SELECT count(*) FROM queue_sparse o WHERE TRUE AND o.order_type='DELIVERY') - (SELECT count(*) FROM queue_sparse o WHERE o.status NOT IN ('PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPING') AND o.order_type='DELIVERY')"
+  },
+  "queue_sparse/DELIVERY/json-eq-cover": {
+    "count": "334",
+    "medianMs": 1.127,
+    "plan": "-> Aggregate: count(0)  (cost=3409 rows=1) (actual time=0.586..0.586 rows=1 loops=1)\n    -> Nested loop inner join  (cost=1749 rows=16596) (actual time=0.0588..0.567 rows=334 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0223..0.0242 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0214..0.0226 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=q.`status`, order_type='DELIVERY')  (cost=458 rows=8298) (actual time=0.118..0.129 rows=83.5 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN queue_sparse o FORCE INDEX(ix_orders_status_type) ON o.status=q.status WHERE TRUE AND o.order_type='DELIVERY'"
+  },
+  "queue_sparse/DELIVERY/json-eq-old": {
+    "count": "334",
+    "medianMs": 1.128,
+    "plan": "-> Aggregate: count(0)  (cost=3409 rows=1) (actual time=0.297..0.297 rows=1 loops=1)\n    -> Nested loop inner join  (cost=1749 rows=16596) (actual time=0.0471..0.283 rows=334 loops=1)\n        -> Filter: (q.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0197..0.0206 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0187..0.0193 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=q.`status`, order_type='DELIVERY')  (cost=458 rows=8298) (actual time=0.0539..0.0597 rows=83.5 loops=4)",
+    "sql": "SELECT count(*) FROM JSON_TABLE('[\"PENDING\", \"CONFIRMED\", \"PROCESSING\", \"SHIPPING\"]', '$[*]' COLUMNS (status VARCHAR(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_cs PATH '$')) q STRAIGHT_JOIN queue_sparse o ON o.status=q.status WHERE TRUE AND o.order_type='DELIVERY'"
+  }
+}

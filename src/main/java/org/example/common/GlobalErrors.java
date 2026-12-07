@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -67,6 +68,13 @@ public class GlobalErrors {
     ResponseEntity<ApiError> lockConflict(PessimisticLockingFailureException e, HttpServletRequest r) {
         log.warn("Tranh chấp khóa tại {}: {}", r.getRequestURI(), e.getMostSpecificCause().getMessage());
         return error(r, 409, "CONCURRENT_UPDATE", "Dữ liệu đang được cập nhật đồng thời, vui lòng thử lại.");
+    }
+
+    // @Version trên Food: admin sửa món đồng thời với checkout bị từ chối, client nén lại và thử lại.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> optimisticLockConflict(OptimisticLockingFailureException e, HttpServletRequest r) {
+        log.warn("Tranh chấp phiên bản tại {}: {}", r.getRequestURI(), e.getMostSpecificCause().getMessage());
+        return error(r, 409, "CONCURRENT_UPDATE", "Dữ liệu đã được thay đổi bởi tác thao khác, vui lòng tải lại và thử lại.");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

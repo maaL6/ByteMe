@@ -1,0 +1,106 @@
+[
+  {
+    "case": "default-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING','CONFIRMED','PROCESSING','SHIPPING') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 1.239,
+    "samplesMs": [
+      1.209,
+      1.233,
+      1.951,
+      1.239,
+      1.241
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=0.133 rows=20) (actual time=0.301..0.448 rows=20 loops=1)\n    -> Filter: (o1_0.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=0.133 rows=60) (actual time=0.0765..0.443 rows=60 loops=1)\n        -> Index scan on o1_0 using ix_orders_queue_created (reverse)  (cost=0.133 rows=60) (actual time=0.0735..0.345 rows=90 loops=1)"
+  },
+  {
+    "case": "default-count",
+    "sql": "select count(*) from json_table('[\"PENDING\",\"CONFIRMED\",\"PROCESSING\",\"SHIPPING\"]', '$[*]' columns (     status varchar(20) character set utf8mb4 collate utf8mb4_0900_as_cs path '$' )) active straight_join orders o on o.status = active.status where (null is null or o.order_type = null)",
+    "medianMs": 20.837,
+    "samplesMs": [
+      20.837,
+      24.329,
+      24.675,
+      12.944,
+      12.586
+    ],
+    "plan": "-> Aggregate: count(0)  (cost=4401 rows=1) (actual time=25.1..25.1 rows=1 loops=1)\n    -> Nested loop inner join  (cost=2410 rows=19908) (actual time=0.244..23.7 rows=33333 loops=1)\n        -> Filter: (`active`.`status` is not null)  (cost=2.73 rows=2) (actual time=0.018..0.0242 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.017..0.0203 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=`active`.`status`)  (cost=706 rows=9954) (actual time=0.352..5.37 rows=8333 loops=4)"
+  },
+  {
+    "case": "pending-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 1.373,
+    "samplesMs": [
+      0.906,
+      1.593,
+      1.373,
+      1.32,
+      1.647
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=1824 rows=20) (actual time=0.203..0.276 rows=20 loops=1)\n    -> Index lookup on o1_0 using ix_orders_status_created_id (status='PENDING') (reverse)  (cost=1824 rows=15116) (actual time=0.112..0.272 rows=60 loops=1)"
+  },
+  {
+    "case": "pending-count",
+    "sql": "select count(o1_0.id) from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING')",
+    "medianMs": 21.587,
+    "samplesMs": [
+      21.697,
+      21.587,
+      21.657,
+      13.925,
+      11.174
+    ],
+    "plan": "-> Aggregate: count(o1_0.id)  (cost=3336 rows=1) (actual time=19..19 rows=1 loops=1)\n    -> Index lookup on o1_0 using ix_orders_status_created_id (status='PENDING')  (cost=1824 rows=15116) (actual time=1.6..18.6 rows=8334 loops=1)"
+  },
+  {
+    "case": "delivery-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and ('DELIVERY' is null or o1_0.order_type='DELIVERY') and o1_0.status in ('PENDING','CONFIRMED','PROCESSING','SHIPPING') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 1.41,
+    "samplesMs": [
+      2.011,
+      1.501,
+      1.41,
+      1.406,
+      1.386
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=8.75 rows=0) (actual time=0.447..0.623 rows=20 loops=1)\n    -> Filter: ((o1_0.order_type = 'DELIVERY') and (o1_0.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=8.75 rows=9.5) (actual time=0.0708..0.619 rows=60 loops=1)\n        -> Index scan on o1_0 using ix_orders_queue_created (reverse)  (cost=8.75 rows=95) (actual time=0.0632..0.49 rows=180 loops=1)"
+  },
+  {
+    "case": "delivery-count",
+    "sql": "select count(*) from json_table('[\"PENDING\",\"CONFIRMED\",\"PROCESSING\",\"SHIPPING\"]', '$[*]' columns (     status varchar(20) character set utf8mb4 collate utf8mb4_0900_as_cs path '$' )) active straight_join orders o on o.status = active.status where ('DELIVERY' is null or o.order_type = 'DELIVERY')",
+    "medianMs": 15.736,
+    "samplesMs": [
+      16.169,
+      11.848,
+      10.606,
+      15.736,
+      20.033
+    ],
+    "plan": "-> Aggregate: count(0)  (cost=2447 rows=1) (actual time=12..12 rows=1 loops=1)\n    -> Nested loop inner join  (cost=1341 rows=11060) (actual time=0.0431..11.4 rows=16667 loops=1)\n        -> Filter: (`active`.`status` is not null)  (cost=2.73 rows=2) (actual time=0.0163..0.0178 rows=4 loops=1)\n            -> Materialize table function  (cost=2.73 rows=2) (actual time=0.0153..0.0164 rows=4 loops=1)\n        -> Covering index lookup on o using ix_orders_status_type (status=`active`.`status`, order_type='DELIVERY')  (cost=393 rows=5530) (actual time=0.174..2.57 rows=4167 loops=4)"
+  },
+  {
+    "case": "completed-dine-in-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and ('DINE_IN' is null or o1_0.order_type='DINE_IN') and o1_0.status in ('COMPLETED') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 1.067,
+    "samplesMs": [
+      1.451,
+      1.677,
+      1.051,
+      1.067,
+      1.002
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=456 rows=20) (actual time=0.231..0.312 rows=20 loops=1)\n    -> Filter: (o1_0.order_type = 'DINE_IN')  (cost=456 rows=1435) (actual time=0.118..0.308 rows=60 loops=1)\n        -> Index lookup on o1_0 using ix_orders_status_created_id (status='COMPLETED') (reverse)  (cost=456 rows=14350) (actual time=0.116..0.28 rows=60 loops=1)"
+  },
+  {
+    "case": "completed-dine-in-count",
+    "sql": "select count(o1_0.id) from orders o1_0 where (null is null or o1_0.user_id=null) and ('DINE_IN' is null or o1_0.order_type='DINE_IN') and o1_0.status in ('COMPLETED')",
+    "medianMs": 22.825,
+    "samplesMs": [
+      24.41,
+      24.527,
+      22.825,
+      13.663,
+      13.135
+    ],
+    "plan": "-> Aggregate: count(o1_0.id)  (cost=600 rows=1) (actual time=23.3..23.3 rows=1 loops=1)\n    -> Filter: (o1_0.order_type = 'DINE_IN')  (cost=456 rows=1435) (actual time=1.58..22.9 rows=8333 loops=1)\n        -> Index lookup on o1_0 using ix_orders_status_created_id (status='COMPLETED')  (cost=456 rows=14350) (actual time=1.58..19.2 rows=8334 loops=1)"
+  }
+]

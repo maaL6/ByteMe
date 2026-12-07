@@ -5,18 +5,29 @@ import org.example.common.BusinessException;
 import org.example.dto.FoodDto;
 import org.example.dto.CreateOrderRequest;
 import org.example.dto.OrderDto;
+import org.example.dto.OrderItemDto;
 import org.example.dto.OrderPage;
+import org.example.dto.OrderReadHeader;
+import org.example.dto.OrderReadItem;
 import org.example.entity.*;
+import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
 import org.example.shared.api.Role;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,10 +36,19 @@ public class OrderService {
     private static final List<OrderStatus> EMPLOYEE_QUEUE =
             List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING);
 
+    private static final String EMPLOYEE_QUEUE_JSON = EMPLOYEE_QUEUE.stream()
+            .map(OrderStatus::name)
+            .collect(Collectors.joining("\",\"", "[\"", "\"]"));
+
     private final OrderRepository orders;
+    private final OrderReadRepository orderReads;
     private final CartService cartService;
     private final FoodService foodService;
+    private final OrderEventPublisher orderEvents;
     private final Clock clock;
+
+    @Value("${byteme.orders.cqrs-enabled:false}")
+    private boolean cqrsEnabled;
 
     // Checkout runs atomically.
     @Transactional
@@ -37,8 +57,37 @@ public class OrderService {
         Map<Long, Integer> cart = cartService.getItemsForCheckout(customerId);
         if (cart.isEmpty()) throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
 
+        Order order = newOrder(customerId, input);
+        // Trừ kho theo thứ tự mã món tăng dần và flush ngay sau mỗi món:
+        // transaction giữ khóa X trên foods trước khi chèn order_items -> tránh deadlock
+        // khi nhiều checkout cùng một món; kiểm tra tồn kho trong khoá -> không bán vượt kho.
+        // Danh sách dòng đơn vẫn ghi theo thứ tự giỏ hàng (snapshot tên/giá lúc đặt).
+        Map<Long, FoodDto> reserved = new LinkedHashMap<>();
+        cart.entrySet().stream()
+                .sorted(Comparator.comparing(Map.Entry::getKey))
+                .forEach(entry -> reserved.put(entry.getKey(), foodService.reserveStock(entry.getKey(), entry.getValue())));
+        cart.forEach((foodId, quantity) -> {
+            FoodDto food = reserved.get(foodId);
+            addItem(order, food, food.price(), quantity);
+        });
+        Order saved = orders.save(order);
+        // Clear the cart after saving.
+        cartService.clearCart(customerId);
+        return OrderDto.fromEntity(saved);
+    }
+
+    @Transactional
+    public Optional<Long> createFlashSaleOrder(long customerId, CreateOrderRequest input, long foodId, BigDecimal salePrice) {
+        return foodService.reserveFlashSalePortion(foodId).map(food -> {
+            Order order = newOrder(customerId, input);
+            addItem(order, food, salePrice, 1);
+            return orders.save(order).getId();
+        });
+    }
+
+    private Order newOrder(long customerId, CreateOrderRequest input) {
         Instant now = now();
-        Order order = Order.builder()
+        return Order.builder()
                 .userId(customerId)
                 .orderType(input.orderType())
                 .status(OrderStatus.PENDING)
@@ -51,21 +100,16 @@ public class OrderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        // Reserve stock and snapshot each item.
-        cart.forEach((foodId, quantity) -> {
-            FoodDto food = foodService.reserveStock(foodId, quantity);
-            order.getItems().add(OrderItem.builder()
-                    .order(order)
-                    .foodId(foodId)
-                    .foodName(food.name())
-                    .unitPrice(food.price())
-                    .quantity(quantity)
-                    .build());
-        });
-        Order saved = orders.save(order);
-        // Clear the cart after saving.
-        cartService.clearCart(customerId);
-        return OrderDto.fromEntity(saved);
+    }
+
+    private static void addItem(Order order, FoodDto food, BigDecimal price, int quantity) {
+        order.getItems().add(OrderItem.builder()
+                .order(order)
+                .foodId(food.id())
+                .foodName(food.name())
+                .unitPrice(price)
+                .quantity(quantity)
+                .build());
     }
 
     @Transactional(readOnly = true)
@@ -81,9 +125,26 @@ public class OrderService {
         // Customers only see their own orders.
         Long ownerId = role == Role.CUSTOMER ? userId : null;
 
-        List<OrderDto> content = orders.findPage(ownerId, statuses, type, page, size).stream()
-                .map(OrderDto::fromEntity).toList();
-        return new OrderPage(content, page, size, orders.countMatching(ownerId, statuses, type));
+        List<OrderDto> content = cqrsEnabled
+                ? readProjections(ownerId, statuses, type, page, size)
+                : orders.findPage(ownerId, statuses, type, page, size).stream().map(OrderDto::fromEntity).toList();
+        long total = role == Role.EMPLOYEE && status == null
+                ? orders.countEmployeeQueue(EMPLOYEE_QUEUE_JSON, type == null ? null : type.name())
+                : orders.countMatching(ownerId, statuses, type);
+        return new OrderPage(content, page, size, total);
+    }
+
+    private List<OrderDto> readProjections(Long ownerId, List<OrderStatus> statuses, OrderType type, int page, int size) {
+        List<OrderReadHeader> headers = orderReads.findHeaders(ownerId, statuses, type, page, size);
+        if (headers.isEmpty()) return List.of();
+
+        var orderIds = headers.stream().map(OrderReadHeader::id).toList();
+        Map<Long, List<OrderItemDto>> items = orderReads.findItems(orderIds).stream()
+                .collect(Collectors.groupingBy(OrderReadItem::orderId,
+                        Collectors.mapping(OrderReadItem::toDto, Collectors.toUnmodifiableList())));
+        return headers.stream()
+                .map(header -> header.toDto(items.getOrDefault(header.id(), List.of())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -129,10 +190,21 @@ public class OrderService {
         };
     }
 
+    // Trạng thái đơn được phép chuyển sang CANCELLED (khách và nhân viên).
+    private static final Set<OrderStatus> CANCELLABLE_STATUSES =
+            Set.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING);
+
     private Order moveTo(Order order, OrderStatus next, long actorId) {
         Instant now = now();
         if (next == OrderStatus.CANCELLED) {
-            // Restore reserved stock.
+            if (!canMove(order, OrderStatus.CANCELLED)) throw invalidTransition();
+            // Chuyển trạng thái có điều kiện: chỉ hoàn kho khi đúng một dòng đơn bị đổi.
+            // Hai yêu cầu hủy cùng một đơn đồng thời chỉ một yêu cầu được phép khóa và đổi,
+            // yêu cầu kia nhận 409 INVALID_ORDER_TRANSITION -> không hoàn kho hai lần.
+            int updated = orders.cancelIf(order.getId(), OrderStatus.CANCELLED, now, now, CANCELLABLE_STATUSES);
+            if (updated == 0) throw invalidTransition();
+            // Đọc lại đơn trong cùng transaction (khóa đơn đã được giữ bởi cancelIf ở trên).
+            order = orders.findById(order.getId()).orElseThrow(OrderService::orderNotFound);
             order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
             order.setCancelledAt(now);
         }
@@ -145,11 +217,12 @@ public class OrderService {
         // JPA persists changes at commit.
         order.setStatus(next);
         order.setUpdatedAt(now);
+        orderEvents.recordStatusChange(order.getUserId(), order.getId(), next, now);
         return order;
     }
 
     // Validate fields for each order type.
-    private static CreateOrderRequest applyOrderTypeRules(CreateOrderRequest input) {
+    static CreateOrderRequest applyOrderTypeRules(CreateOrderRequest input) {
         String note = trimToNull(input.note());
         if (input.orderType() == OrderType.DINE_IN) {
             if (input.recipientName() != null || input.shippingPhone() != null || input.shippingAddress() != null

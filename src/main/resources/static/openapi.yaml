@@ -3,10 +3,10 @@ info:
   title: ByteMe API
   version: 1.0.0
   description: |-
-    Đặc tả Auth, Food, Cart và Order theo controller, DTO, service, repository,
+    Đặc tả Auth, Food, Cart, Order, Flash Sale, thông báo và báo cáo bán hàng theo controller, DTO, service, repository,
     SecurityConfiguration, AuthJsonAdvice và GlobalErrors trong mã nguồn.
 
-    Quyền theo đúng role, không có kế thừa: ADMIN chỉ quản lý món, không được dùng
+    Quyền theo đúng role, không có kế thừa: ADMIN quản lý món, đợt flash sale và xem báo cáo, không được dùng
     Cart/Order; EMPLOYEE không được dùng Cart hoặc tạo/hủy đơn qua route CUSTOMER.
     Cart/Order cần JWT có sub parse được thành số nguyên int64 > 0; sai sub trả
     403 FORBIDDEN. Bước này chỉ kiểm tra dạng ID, không truy vấn tài khoản.
@@ -42,6 +42,12 @@ tags:
     description: Giỏ hàng của CUSTOMER hiện tại.
   - name: Order
     description: Tạo, đọc và chuyển trạng thái đơn hàng.
+  - name: Flash Sale
+    description: Tạo đợt giảm giá theo món và đặt một suất qua hàng đợi.
+  - name: Notification
+    description: Hộp thư thông báo trạng thái đơn và kết quả Flash Sale của khách.
+  - name: Sales Report
+    description: Số đơn hoàn tất, số suất bán và giá trị đơn theo ngày.
 paths:
   /api/auth/register:
     post:
@@ -402,6 +408,249 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /api/flash-sales:
+    get:
+      tags: [Flash Sale]
+      operationId: listActiveFlashSales
+      summary: Xem các đợt flash sale đang mở
+      description: Số suất còn lại là số tại thời điểm đọc. Kết quả mua được xác định khi worker xử lý.
+      security: []
+      responses:
+        '200':
+          description: Các đợt sale trong khung giờ của món đang kinh doanh.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FlashSale'
+    post:
+      tags: [Flash Sale]
+      operationId: createFlashSale
+      summary: Tạo flash sale cho một món
+      description: Chỉ ADMIN. Giá sale thấp hơn giá hiện tại. Kết thúc sau thời điểm bắt đầu và thời điểm hiện tại.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FlashSaleSpec'
+      responses:
+        '201':
+          description: Đã tạo chương trình flash sale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSale'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/flash-sales/{saleId}/order-requests:
+    post:
+      tags: [Flash Sale]
+      operationId: submitFlashSaleOrder
+      summary: Gửi yêu cầu mua một suất flash sale
+      description: >-
+        Chỉ CUSTOMER. Chấp nhận yêu cầu từ startsAt đến trước endsAt. Worker có thể
+        hoàn tất sau endsAt. Cùng khách, sale, Idempotency-Key và thông tin nhận món
+        sẽ trả yêu cầu cũ. Đổi thông tin với cùng khóa trả 409 IDEMPOTENCY_KEY_REUSED.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: saleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 128
+            pattern: '^[!-~]+$'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '200':
+          description: Kết quả yêu cầu đã xử lý khi gửi lại với cùng khóa.
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSaleOrderResult'
+        '202':
+          description: Yêu cầu đã lưu và đang chờ xử lý. Dùng Location để đọc kết quả.
+          headers:
+            Location:
+              schema:
+                type: string
+            Retry-After:
+              schema:
+                type: integer
+                example: 1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSaleOrderResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/flash-sale-order-requests/{id}:
+    get:
+      tags: [Flash Sale]
+      operationId: getFlashSaleOrderResult
+      summary: Xem kết quả mua flash sale
+      description: Chỉ CUSTOMER sở hữu yêu cầu. Phản hồi chưa xử lý có trạng thái PENDING.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Trạng thái hiện tại của yêu cầu mua.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FlashSaleOrderResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/notifications:
+    get:
+      tags: [Notification]
+      operationId: listCustomerNotifications
+      summary: Xem thông báo của khách đang đăng nhập
+      description: Chỉ CUSTOMER. Sắp xếp theo thời điểm sự kiện mới nhất trước.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Danh sách thông báo của khách.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomerNotification'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/notifications/{id}/read:
+    put:
+      tags: [Notification]
+      operationId: markCustomerNotificationRead
+      summary: Đánh dấu một thông báo đã đọc
+      description: Chỉ CUSTOMER sở hữu thông báo. Gọi lại giữ thời điểm đọc lần đầu.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Thông báo đã được đánh dấu đọc.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/reports/sales/daily:
+    get:
+      tags: [Sales Report]
+      operationId: getDailySalesReport
+      summary: Đọc báo cáo bán hàng theo ngày
+      description: >-
+        Chỉ ADMIN. Hai ngày đều được tính, tối đa 366 ngày theo UTC. Kết quả chỉ gồm
+        các ngày có đơn hoàn tất, theo thứ tự tăng dần. Giá trị là tổng giá snapshot
+        tại lúc đặt, bằng VND. Worker có thể cập nhật báo cáo sau khi đơn hoàn tất.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Báo cáo theo ngày.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DailySales'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/orders:
     post:
       tags: [Order]
@@ -1078,6 +1327,121 @@ components:
           format: int32
           minimum: 1
           maximum: 2147483647
+    DailySales:
+      type: object
+      required: [date, completedOrders, unitsSold, completedOrderValue]
+      properties:
+        date:
+          type: string
+          format: date
+        completedOrders:
+          type: integer
+          format: int64
+          minimum: 1
+        unitsSold:
+          type: integer
+          format: int64
+          minimum: 1
+        completedOrderValue:
+          type: number
+          minimum: 0
+    CustomerNotification:
+      type: object
+      required: [id, type, occurredAt, message]
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [ORDER_STATUS_CHANGED, FLASH_SALE_SUCCEEDED, FLASH_SALE_REJECTED]
+        orderId:
+          type: integer
+          format: int64
+          nullable: true
+        flashSaleRequestId:
+          type: string
+          format: uuid
+          nullable: true
+        orderStatus:
+          type: string
+          nullable: true
+          enum: [CONFIRMED, PROCESSING, SHIPPING, COMPLETED, CANCELLED, null]
+        rejectionCode:
+          type: string
+          nullable: true
+          enum: [SOLD_OUT, FOOD_UNAVAILABLE, null]
+        occurredAt:
+          type: string
+          format: date-time
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        message:
+          type: string
+    FlashSaleSpec:
+      type: object
+      required: [foodId, salePrice, quota, startsAt, endsAt]
+      properties:
+        foodId:
+          type: integer
+          format: int64
+          minimum: 1
+        salePrice:
+          type: number
+          minimum: 0.01
+          maximum: 9999999999999.99
+          multipleOf: 0.01
+        quota:
+          type: integer
+          format: int32
+          minimum: 1
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+    FlashSale:
+      allOf:
+        - $ref: '#/components/schemas/FlashSaleSpec'
+        - type: object
+          required: [id, remaining]
+          properties:
+            id:
+              type: string
+              format: uuid
+            remaining:
+              type: integer
+              format: int32
+              minimum: 0
+    FlashSaleOrderResult:
+      type: object
+      required: [id, saleId, receivedAt, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        saleId:
+          type: string
+          format: uuid
+        receivedAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [PENDING, SUCCEEDED, REJECTED]
+        orderId:
+          type: integer
+          format: int64
+          nullable: true
+          description: ID đơn hàng khi status là SUCCEEDED.
+        rejectionCode:
+          type: string
+          nullable: true
+          enum: [SOLD_OUT, FOOD_UNAVAILABLE, null]
+          description: Lý do từ chối khi status là REJECTED.
     CreateOrderRequest:
       description: >-
         DINE_IN bắt buộc tableNumber không rỗng sau trim, chỉ CASH/BANK_TRANSFER;

@@ -3,12 +3,44 @@ spring:
     name: byteme
   autoconfigure:
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3s
+      key-prefix: "byteme:menu:v1:"
+  data:
+    redis:
+      connect-timeout: 500ms
+      timeout: 500ms
+      repositories:
+        enabled: false
+  rabbitmq:
+    username: ${RABBITMQ_USERNAME:byteme}
+    password: ${RABBITMQ_PASSWORD:local-development-only}
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 1
+        concurrency: ${FLASH_SALE_WORKERS:2}
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 500ms
+          multiplier: 2
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
     hikari:
       connection-init-sql: SET time_zone = '+00:00'
+      maximum-pool-size: 50
+      minimum-idle: 10
+      # MySQL cùng máy với ứng dụng trên 4 vCPU: pool lớn hơn mặc định (10) để ít chờ kết nối hơn.
   jackson:
     deserialization:
       # Enum phải gửi bằng tên (DINE_IN, CASH...); 0 hoặc "0" trả 400 thay vì bị hiểu là ordinal.
@@ -21,6 +53,10 @@ spring:
       ddl-auto: none
     properties:
       hibernate.jdbc.time_zone: UTC
+  threads:
+    virtual:
+      # Java 21 virtual threads cho Tomcat: xử lý nhiều request đồng thời hơn trên 4 vCPU.
+      enabled: true
 auth:
   private-key-file: ${AUTH_JWT_PRIVATE_KEY_FILE:.local/private.pem}
   public-key-file: ${AUTH_JWT_PUBLIC_KEY_FILE:.local/public.pem}
@@ -36,3 +72,8 @@ springdoc:
     # Swagger UI đọc OpenAPI viết tay thay vì tài liệu sinh tự động.
     url: /openapi.yaml
     disable-swagger-default-url: true
+
+management:
+  health:
+    rabbit:
+      enabled: false
