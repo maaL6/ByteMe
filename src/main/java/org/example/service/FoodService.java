@@ -113,6 +113,26 @@ public class FoodService {
     }
 
 
+    /**
+     * Trừ kho cho cả giỏ trong transaction hiện tại và trả ảnh chụp tên/giá của từng món.
+     * Duyệt theo mã món tăng dần (thứ tự khóa toàn cục, chống deadlock giữa các checkout).
+     * Đường nhanh: một câu UPDATE có điều kiện cho mỗi món. Chỉ khi UPDATE không đổi dòng nào mới
+     * rơi về đường chậm (khóa hàng rồi kiểm tra) để báo đúng lý do lỗi.
+     * Ảnh chụp đọc SAU khi đã giữ khóa X trên mọi món, nên tên/giá khớp đúng thời điểm trừ kho.
+     */
+    @Transactional
+    public Map<Long, FoodDto> reserveStock(Map<Long, Integer> quantities) {
+        List<Long> ids = quantities.keySet().stream().sorted().toList();
+        for (Long id : ids) {
+            int quantity = quantities.get(id);
+            if (foodRepository.decrementStock(id, quantity) == 0) {
+                reserveStock(id, quantity);
+            }
+        }
+        return foodRepository.findSnapshots(ids).stream()
+                .collect(Collectors.toMap(FoodDto::id, Function.identity()));
+    }
+
     @Transactional
     public FoodDto reserveStock(long id, int quantity) {
         // Đọc món khử khóa X: nhiều transaction cùng trừ kho một món được tuần tự hóa;
@@ -130,8 +150,9 @@ public class FoodService {
 
     @Transactional
     public void releaseStock(long id, int quantity) {
-        Food food = findFood(id);
-        food.setStockQuantity(food.getStockQuantity() + quantity);
+        if (foodRepository.incrementStock(id, quantity) == 0) {
+            throw foodNotFound();
+        }
     }
 
     private Food findFood(long id) {

@@ -16,7 +16,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -54,27 +53,25 @@ public class OrderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        // Trừ kho theo thứ tự mã món tăng dần và flush ngay sau mỗi món:
-        // transaction giữ khóa X trên foods trước khi chèn order_items -> tránh deadlock
-        // khi nhiều checkout cùng một món; kiểm tra tồn kho trong khoá -> không bán vượt kho.
-        // Danh sách dòng đơn vẫn ghi theo thứ tự giỏ hàng (snapshot tên/giá lúc đặt).
-        Map<Long, FoodDto> reserved = new LinkedHashMap<>();
-        cart.entrySet().stream()
-                .sorted(Comparator.comparing(Map.Entry::getKey))
-                .forEach(entry -> reserved.put(entry.getKey(), foodService.reserveStock(entry.getKey(), entry.getValue())));
+        // Pha 2 (ADR-05): sắp xếp để vùng giữ khóa trên hàng món càng ngắn càng tốt.
+        // 1) Phần không tranh chấp giữa các khách chạy trước: chèn header đơn, dọn giỏ (một câu DELETE).
+        Order saved = orders.save(order);
+        cartService.clearCart(customerId);
+        // 2) Vùng tranh chấp: trừ kho mọi món theo mã tăng dần (UPDATE có điều kiện, giữ khóa X tới commit),
+        //    đọc ảnh chụp tên/giá rồi thêm dòng đơn. Dòng đơn được chèn khi commit (cascade); khóa S do FK
+        //    order_items -> foods tương thích với khóa X transaction đã giữ nên không deadlock.
+        //    Lỗi kho (thiếu/ngừng bán) ném ra ở đây -> rollback cả header và giỏ.
+        Map<Long, FoodDto> reserved = foodService.reserveStock(cart);
         cart.forEach((foodId, quantity) -> {
             FoodDto food = reserved.get(foodId);
-            order.getItems().add(OrderItem.builder()
-                    .order(order)
+            saved.getItems().add(OrderItem.builder()
+                    .order(saved)
                     .foodId(foodId)
                     .foodName(food.name())
                     .unitPrice(food.price())
                     .quantity(quantity)
                     .build());
         });
-        Order saved = orders.save(order);
-        // Clear the cart after saving.
-        cartService.clearCart(customerId);
         return OrderDto.fromEntity(saved);
     }
 
@@ -154,7 +151,10 @@ public class OrderService {
             if (updated == 0) throw invalidTransition();
             // Đọc lại đơn trong cùng transaction (khóa đơn đã được giữ bởi cancelIf ở trên).
             order = orders.findById(order.getId()).orElseThrow(OrderService::orderNotFound);
-            order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
+            // Hoàn kho theo mã món tăng dần: cùng thứ tự khóa với checkout, hai lần hủy chạm cùng món không deadlock.
+            order.getItems().stream()
+                    .sorted(Comparator.comparing(OrderItem::getFoodId))
+                    .forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
             order.setCancelledAt(now);
         }
         if (next == OrderStatus.CONFIRMED) {

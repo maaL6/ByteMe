@@ -51,6 +51,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
+        <!-- Pha 2 (ADR-01): xuất metrics định dạng Prometheus cho bộ benchmark Kaggle. -->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
         <dependency>
             <!-- Rate limiter login dùng chung khi chạy nhiều instance (auth.login.store=redis). -->
             <groupId>org.springframework.boot</groupId>
