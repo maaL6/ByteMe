@@ -25,4 +25,7 @@ public class CartItem {
 
     @Column(nullable = false)
     private Integer quantity;
+
+    @Version
+    private Long version;
 }

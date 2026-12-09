@@ -1,0 +1,28 @@
+
+     ✗ POST /api/orders status is 201/400/409
+      ↳  99% — ✓ 3107 / ✗ 7
+     ✗ POST /api/orders zero HTTP 5xx
+      ↳  99% — ✓ 3107 / ✗ 7
+
+     checkout_conflicts_409.........: 2972   73.783792/s
+     checkout_deadlocks.............: 7      0.173784/s
+     checkout_empty_cart_400........: 2      0.049653/s
+     checkout_success...............: 133    3.301899/s
+     checks.........................: 99.77% 6214 out of 6228
+     data_received..................: 5.5 MB 137 kB/s
+     data_sent......................: 4.5 MB 111 kB/s
+     http_req_blocked...............: avg=9.91µs   min=1.72µs  med=5.36µs   max=1ms      p(90)=7.82µs   p(95)=9.16µs   p(99)=222.7µs 
+     http_req_connecting............: avg=2.92µs   min=0s      med=0s       max=936.35µs p(90)=0s       p(95)=0s       p(99)=150.86µs
+     http_req_duration..............: avg=11.95ms  min=1.87ms  med=10.75ms  max=81.13ms  p(90)=24.2ms   p(95)=28.13ms  p(99)=34.94ms 
+       { expected_response:true }...: avg=19.57ms  min=3.08ms  med=19.04ms  max=81.13ms  p(90)=27.79ms  p(95)=31.01ms  p(99)=38.67ms 
+     http_req_failed................: 47.88% 2984 out of 6231
+     http_req_receiving.............: avg=137.11µs min=16.83µs med=117.55µs max=2.45ms   p(90)=213.68µs p(95)=283.9µs  p(99)=554.81µs
+     http_req_sending...............: avg=28.36µs  min=7.87µs  med=24.8µs   max=1.81ms   p(90)=39.01µs  p(95)=46.85µs  p(99)=89.28µs 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=11.79ms  min=1.77ms  med=10.59ms  max=80.85ms  p(90)=24ms     p(95)=27.96ms  p(99)=34.79ms 
+     http_reqs......................: 6231   154.692734/s
+     iteration_duration.............: avg=124.77ms min=105.9ms med=123.62ms max=195.46ms p(90)=134.71ms p(95)=139.03ms p(99)=150.01ms
+     iterations.....................: 3114   77.309127/s
+     vus............................: 2      min=1            max=19
+     vus_max........................: 20     min=20           max=20
+

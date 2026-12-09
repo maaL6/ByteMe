@@ -1,6 +1,6 @@
 # Database ByteMe
 
-MySQL 8.4/InnoDB cho [UC01–UC18](Project%20KTPM.md), phục vụ một nhà hàng.
+MySQL 8.4/InnoDB cho [UC01 đến UC18](Project%20KTPM.md), phục vụ một nhà hàng.
 Schema được tạo trực tiếp bằng SQL; dữ liệu mẫu là một script riêng, tùy chọn.
 
 Phase 1 dùng schema tối giản: khóa chính, `NOT NULL`, giá trị mặc định, FK và

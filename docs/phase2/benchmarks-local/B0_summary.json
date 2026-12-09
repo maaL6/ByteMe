@@ -1,0 +1,190 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "Public Endpoints (Catalog & Search)": {
+                "checks": {
+                    "GET /api/foods status is 200": {
+                        "path": "::Public Endpoints (Catalog & Search)::GET /api/foods status is 200",
+                        "id": "5b6e4a514110c8a88cf0c83ca1804431",
+                        "passes": 29992,
+                        "fails": 0,
+                        "name": "GET /api/foods status is 200"
+                    },
+                    "GET /api/foods/search status is 200": {
+                        "passes": 29992,
+                        "fails": 0,
+                        "name": "GET /api/foods/search status is 200",
+                        "path": "::Public Endpoints (Catalog & Search)::GET /api/foods/search status is 200",
+                        "id": "05889abb796d200d0c072fd207da1681"
+                    }
+                },
+                "name": "Public Endpoints (Catalog & Search)",
+                "path": "::Public Endpoints (Catalog & Search)",
+                "id": "94e63431df0645cfef0358b36aaa8b9b",
+                "groups": {}
+            },
+            "Protected Endpoints (Cart)": {
+                "name": "Protected Endpoints (Cart)",
+                "path": "::Protected Endpoints (Cart)",
+                "id": "d4a82defbdb1b6ea4fd78aaf0c4e58a1",
+                "groups": {},
+                "checks": {
+                    "GET /api/cart status is 200": {
+                        "name": "GET /api/cart status is 200",
+                        "path": "::Protected Endpoints (Cart)::GET /api/cart status is 200",
+                        "id": "7da25ad06a0cbb91f04aef7d5a47432f",
+                        "passes": 29992,
+                        "fails": 0
+                    }
+                }
+            },
+            "Auth Token Generation": {
+                "name": "Auth Token Generation",
+                "path": "::Auth Token Generation",
+                "id": "b057d1762ee2653c668a39c4bfad3327",
+                "groups": {},
+                "checks": {
+                    "POST /api/auth/token status is 200": {
+                        "name": "POST /api/auth/token status is 200",
+                        "path": "::Auth Token Generation::POST /api/auth/token status is 200",
+                        "id": "3b1628090b8647e947be9dd78d357c56",
+                        "passes": 29992,
+                        "fails": 0
+                    }
+                }
+            }
+        },
+        "checks": {}
+    },
+    "metrics": {
+        "vus_max": {
+            "max": 500,
+            "value": 500,
+            "min": 500
+        },
+        "http_req_connecting": {
+            "max": 237.0479,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.04391838308229632,
+            "min": 0,
+            "med": 0
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 119969,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_reqs": {
+            "count": 119969,
+            "rate": 665.9785271589295
+        },
+        "http_req_tls_handshaking": {
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0
+        },
+        "vus": {
+            "value": 3,
+            "min": 2,
+            "max": 499
+        },
+        "http_req_blocked": {
+            "p(95)": 0,
+            "avg": 0.0803403512574082,
+            "min": 0,
+            "med": 0,
+            "max": 842.7459,
+            "p(90)": 0
+        },
+        "iteration_duration": {
+            "min": 176.1983,
+            "med": 1021.63305,
+            "max": 3596.8018,
+            "p(90)": 2522.03096,
+            "p(95)": 2676.40334,
+            "avg": 1236.1391868598248
+        },
+        "iterations": {
+            "count": 29992,
+            "rate": 166.4932439759489
+        },
+        "http_req_duration": {
+            "min": 4.1449,
+            "med": 223.548,
+            "max": 1877.792,
+            "p(90)": 610.2871799999999,
+            "p(95)": 710.93136,
+            "avg": 282.3615955330122,
+            "thresholds": {
+                "p(95)<500": true,
+                "p(99)<1200": false
+            }
+        },
+        "http_req_receiving": {
+            "avg": 2.146500342588511,
+            "min": 0,
+            "med": 0,
+            "max": 845.2552,
+            "p(90)": 0.5194,
+            "p(95)": 1.0017
+        },
+        "group_duration": {
+            "avg": 377.5743939939532,
+            "min": 5.8094,
+            "med": 298.331,
+            "max": 1882.8154,
+            "p(90)": 829.2560000000001,
+            "p(95)": 1033.230375
+        },
+        "http_req_sending": {
+            "avg": 0.28167456926372614,
+            "min": 0,
+            "med": 0,
+            "max": 823.2821,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "checks": {
+            "passes": 119968,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_waiting": {
+            "avg": 279.93342062116176,
+            "min": 3.6798,
+            "med": 223.1621,
+            "max": 1469.1121,
+            "p(90)": 605.60758,
+            "p(95)": 703.1757799999993
+        },
+        "data_received": {
+            "count": 195987316,
+            "rate": 1087975.594124413
+        },
+        "data_sent": {
+            "count": 31011943,
+            "rate": 172155.20779098495
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 282.3615955330122,
+            "min": 4.1449,
+            "med": 223.548,
+            "max": 1877.792,
+            "p(90)": 610.2871799999999,
+            "p(95)": 710.93136
+        }
+    },
+    "setup_data": {
+        "token": "<REDACTED>"
+    }
+}

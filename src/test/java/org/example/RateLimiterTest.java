@@ -27,4 +27,35 @@ class RateLimiterTest {
         }
         assertEquals(10,accepted.get());
     }
+
+    @Test void registerIpUsesIndependentQuotaFromLoginAndResetsAfterWindow() {
+        var clock = new MutableClock();
+        var quota = new LoginRateLimiter(clock, 10, 100, 30, 900);
+        for (int i = 0; i < 30; i++) {
+            quota.registerIp("198.51.100.1");
+        }
+        assertEquals(900, assertThrows(LoginRateLimiter.LimitExceeded.class,
+                () -> quota.registerIp("198.51.100.1")).retryAfter());
+
+        // Exhausting registerIp does not exhaust another IP or login ip/email quotas
+        quota.registerIp("198.51.100.2");
+        quota.ip("198.51.100.1");
+        quota.email("user@example.test");
+
+        clock.time = clock.time.plusSeconds(900);
+        quota.registerIp("198.51.100.1");
+    }
+
+    @Test void bucketOverflowPrunesAndEvictsInsteadOfGlobalLockout() {
+        var clock = new MutableClock();
+        // Directly construct with small bucket cap = 5 in each independent namespace
+        var quota = new LoginRateLimiter(clock, 2, 2, 2, 60, 5);
+        for (int i = 0; i < 20; i++) {
+            quota.registerIp("203.0.113." + i);
+        }
+        // Legitimate new user must NOT be locked out globally after bucket cap overflow
+        assertDoesNotThrow(() -> quota.registerIp("198.51.100.99"));
+        assertDoesNotThrow(() -> quota.ip("198.51.100.99"));
+        assertDoesNotThrow(() -> quota.email("fresh@example.test"));
+    }
 }

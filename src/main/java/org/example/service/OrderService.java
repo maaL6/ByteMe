@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,9 +53,16 @@ public class OrderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        // Reserve stock and snapshot each item.
+        // Reserve stock in deterministic foodId ASC order to prevent AB-BA lock cycles.
+        Map<Long, FoodDto> reservedByFoodId = new HashMap<>(cart.size() * 2);
+        cart.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .forEach(entry -> reservedByFoodId.put(
+                        entry.getKey(),
+                        foodService.reserveStock(entry.getKey(), entry.getValue())));
+        // Snapshot items in cart insertion order.
         cart.forEach((foodId, quantity) -> {
-            FoodDto food = foodService.reserveStock(foodId, quantity);
+            FoodDto food = reservedByFoodId.get(foodId);
             order.getItems().add(OrderItem.builder()
                     .order(order)
                     .foodId(foodId)
@@ -99,7 +108,12 @@ public class OrderService {
         requireOwner(order, customerId);
         // Customers can cancel pending orders only.
         if (order.getStatus() != OrderStatus.PENDING) throw invalidTransition();
-        return OrderDto.fromEntity(moveTo(order, OrderStatus.CANCELLED, customerId));
+        long expectedVersion = order.getVersion() != null ? order.getVersion() : 0L;
+        Instant now = now();
+        int updated = orders.cancelOrderAtomic(orderId, List.of(OrderStatus.PENDING), expectedVersion, now);
+        if (updated != 1) throw invalidTransition();
+        releaseOrderStockSorted(order);
+        return toUpdatedDto(order, OrderStatus.CANCELLED, customerId, now);
     }
 
     @Transactional
@@ -113,7 +127,29 @@ public class OrderService {
             throw BusinessException.invalid("VALIDATION_ERROR", "Không thể chuyển đơn về PENDING.");
         Order order = orders.findById(orderId).orElseThrow(OrderService::orderNotFound);
         if (!canMove(order, next)) throw invalidTransition();
-        return OrderDto.fromEntity(moveTo(order, next, employeeId));
+        long expectedVersion = order.getVersion() != null ? order.getVersion() : 0L;
+        Instant now = now();
+        int updated = switch (next) {
+            case CANCELLED -> orders.cancelOrderAtomic(
+                    orderId,
+                    List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING),
+                    expectedVersion,
+                    now);
+            case CONFIRMED -> orders.confirmOrderAtomic(orderId, employeeId, expectedVersion, now);
+            case PROCESSING, SHIPPING, COMPLETED -> orders.advanceStatusAtomic(
+                    orderId,
+                    order.getStatus(),
+                    next,
+                    expectedVersion,
+                    now,
+                    next == OrderStatus.COMPLETED ? now : null);
+            case PENDING -> 0;
+        };
+        if (updated != 1) throw invalidTransition();
+        if (next == OrderStatus.CANCELLED) {
+            releaseOrderStockSorted(order);
+        }
+        return toUpdatedDto(order, next, employeeId, now);
     }
 
     // Allowed transitions depend on order type.
@@ -129,23 +165,20 @@ public class OrderService {
         };
     }
 
-    private Order moveTo(Order order, OrderStatus next, long actorId) {
-        Instant now = now();
-        if (next == OrderStatus.CANCELLED) {
-            // Restore reserved stock.
-            order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
-            order.setCancelledAt(now);
-        }
-        if (next == OrderStatus.CONFIRMED) {
-            // Record who confirmed and when.
-            order.setConfirmedBy(actorId);
-            order.setConfirmedAt(now);
-        }
-        if (next == OrderStatus.COMPLETED) order.setCompletedAt(now);
-        // JPA persists changes at commit.
-        order.setStatus(next);
-        order.setUpdatedAt(now);
-        return order;
+    private void releaseOrderStockSorted(Order order) {
+        order.getItems().stream()
+                .sorted(Comparator.comparing(OrderItem::getFoodId))
+                .forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
+    }
+
+    private static OrderDto toUpdatedDto(Order order, OrderStatus next, long actorId, Instant now) {
+        return OrderDto.fromEntity(order).withTransition(
+                next,
+                next == OrderStatus.CONFIRMED ? Long.valueOf(actorId) : order.getConfirmedBy(),
+                next == OrderStatus.CONFIRMED ? now : order.getConfirmedAt(),
+                next == OrderStatus.CANCELLED ? now : order.getCancelledAt(),
+                next == OrderStatus.COMPLETED ? now : order.getCompletedAt(),
+                now);
     }
 
     // Validate fields for each order type.

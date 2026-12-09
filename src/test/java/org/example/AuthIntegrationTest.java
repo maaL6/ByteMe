@@ -1,8 +1,10 @@
 package org.example;
 
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.*;
 import org.example.dto.*;
@@ -122,11 +125,29 @@ class AuthIntegrationTest {
     @Autowired TokenIssuer tokens;
     @org.springframework.web.bind.annotation.RestController
     static class OtherModuleController {
+        @Autowired EntityManager entityManager;
+        @Autowired TransactionTemplate tx;
         record Input(String value) {}
         @org.springframework.web.bind.annotation.PostMapping("/scope-check/echo")
         Input echo(@org.springframework.web.bind.annotation.RequestBody Input input) { return input; }
         @org.springframework.web.bind.annotation.GetMapping("/scope-check/error")
         String fail() { throw new IllegalStateException("synthetic module error"); }
+        @org.springframework.web.bind.annotation.PostMapping("/scope-check/db/check-violation")
+        void triggerCheck() {
+            tx.executeWithoutResult(status -> entityManager.createNativeQuery(
+                    "UPDATE foods SET price = -1.00 WHERE id = 1").executeUpdate());
+        }
+        @org.springframework.web.bind.annotation.PostMapping("/scope-check/db/truncation")
+        void triggerTruncation() {
+            tx.executeWithoutResult(status -> entityManager.createNativeQuery(
+                    "UPDATE foods SET name = :name WHERE id = 1")
+                    .setParameter("name", "x".repeat(200)).executeUpdate());
+        }
+        @org.springframework.web.bind.annotation.PostMapping("/scope-check/db/overflow")
+        void triggerOverflow() {
+            tx.executeWithoutResult(status -> entityManager.createNativeQuery(
+                    "UPDATE foods SET stock_quantity = 99999999999 WHERE id = 1").executeUpdate());
+        }
     }
     @Test void strictJsonIsLimitedToAuthButErrorBodyIsShared() throws Exception {
         String token=tokens.issue(new org.example.shared.api.AuthenticatedUser("scope-user",
@@ -140,5 +161,95 @@ class AuthIntegrationTest {
         assertEquals(400,http.perform(post("/api/auth/token").contentType("application/json")
                 .content("{\"email\":\"valid@scope.example\",\"password\":\"x\"} {}"))
                 .andReturn().getResponse().getStatus());
+    }
+
+    @Test void registerSpamFromIsolatedIpReturns429WithoutBreakingLoginOrJwt() throws Exception {
+        String attackerIp = "198.51.100.77";
+        var firstAccount = registration("spam-init@integration.example", "0911111201");
+        var firstRes = http.perform(post("/api/auth/register")
+                .with(req -> { req.setRemoteAddr(attackerIp); return req; })
+                .contentType("application/json").content(json.writeValueAsBytes(firstAccount)))
+                .andReturn().getResponse();
+        assertEquals(201, firstRes.getStatus());
+
+        var badAttempt = registration("spam@integration.example", "0911111202");
+        badAttempt.put("confirmPassword", "Different-Password");
+        for (int i = 1; i < 30; i++) {
+            var res = http.perform(post("/api/auth/register")
+                    .with(req -> { req.setRemoteAddr(attackerIp); return req; })
+                    .contentType("application/json").content(json.writeValueAsBytes(badAttempt)))
+                    .andReturn().getResponse();
+            assertEquals(400, res.getStatus(), "Expected 400 before quota exhausted at attempt " + i);
+        }
+
+        var blocked = http.perform(post("/api/auth/register")
+                .with(req -> { req.setRemoteAddr(attackerIp); return req; })
+                .contentType("application/json").content(json.writeValueAsBytes(firstAccount)))
+                .andReturn().getResponse();
+        assertEquals(429, blocked.getStatus());
+        assertEquals("no-store", blocked.getHeader("Cache-Control"));
+        assertTrue(Long.parseLong(Objects.requireNonNull(blocked.getHeader("Retry-After"))) > 0);
+        assertEquals("REGISTER_RATE_LIMITED", json.readTree(blocked.getContentAsString()).path("code").asText());
+        assertFalse(blocked.getContentAsString().contains("Sample-Test-Password"));
+
+        // Login from the same IP and protected JWT route continue working normally
+        var loginRes = http.perform(post("/api/auth/token")
+                .with(req -> { req.setRemoteAddr(attackerIp); return req; })
+                .contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("email", "spam-init@integration.example", "password", "Sample-Test-Password"))))
+                .andReturn().getResponse();
+        assertEquals(200, loginRes.getStatus());
+        String jwt = json.readTree(loginRes.getContentAsString()).path("accessToken").asText();
+        assertEquals(200, http.perform(get("/api/cart").header("Authorization", "Bearer " + jwt))
+                .andReturn().getResponse().getStatus());
+    }
+
+    @Test void oversizedAuthBodyRejectedWith413WhileBoundaryPassesAndRealMysqlErrorsMapProperly() throws Exception {
+        String boundaryIp = "198.51.100.88";
+        byte[] boundaryPayload = buildRegisterPayloadOfBytes("boundary@integration.example", "0911111299", 16 * 1024);
+        assertEquals(16 * 1024, boundaryPayload.length);
+        var boundaryRes = http.perform(post("/api/auth/register")
+                .with(req -> { req.setRemoteAddr(boundaryIp); return req; })
+                .contentType("application/json").content(boundaryPayload))
+                .andReturn().getResponse();
+        assertEquals(201, boundaryRes.getStatus());
+
+        byte[] oversizedPayload = buildRegisterPayloadOfBytes("oversize@integration.example", "0911111298", 16 * 1024 + 1);
+        for (String endpoint : List.of("/api/auth/register", "/api/auth/token")) {
+            var tooLarge = http.perform(post(endpoint)
+                    .with(req -> { req.setRemoteAddr(boundaryIp); return req; })
+                    .contentType("application/json").content(oversizedPayload))
+                    .andReturn().getResponse();
+            assertEquals(413, tooLarge.getStatus());
+            assertEquals("no-store", tooLarge.getHeader("Cache-Control"));
+            assertEquals("PAYLOAD_TOO_LARGE", json.readTree(tooLarge.getContentAsString()).path("code").asText());
+        }
+
+        String token = tokens.issue(new org.example.shared.api.AuthenticatedUser("scope-user",
+                org.example.shared.api.Role.CUSTOMER)).value();
+
+        var checkRes = http.perform(post("/scope-check/db/check-violation")
+                .header("Authorization", "Bearer " + token)).andReturn().getResponse();
+        assertEquals(409, checkRes.getStatus());
+        assertEquals("CONFLICT", json.readTree(checkRes.getContentAsString()).path("code").asText());
+        assertFalse(checkRes.getContentAsString().contains("chk_foods_price"));
+
+        var truncRes = http.perform(post("/scope-check/db/truncation")
+                .header("Authorization", "Bearer " + token)).andReturn().getResponse();
+        assertEquals(400, truncRes.getStatus());
+        assertEquals("VALIDATION_ERROR", json.readTree(truncRes.getContentAsString()).path("code").asText());
+        assertFalse(truncRes.getContentAsString().contains("Data too long"));
+
+        var overflowRes = http.perform(post("/scope-check/db/overflow")
+                .header("Authorization", "Bearer " + token)).andReturn().getResponse();
+        assertEquals(400, overflowRes.getStatus());
+        assertEquals("VALIDATION_ERROR", json.readTree(overflowRes.getContentAsString()).path("code").asText());
+    }
+
+    private byte[] buildRegisterPayloadOfBytes(String email, String phone, int exactBytes) throws Exception {
+        String base = json.writeValueAsString(registration(email, phone));
+        String withoutClose = base.substring(0, base.length() - 1);
+        int padding = exactBytes - withoutClose.getBytes(StandardCharsets.UTF_8).length - 1;
+        return (withoutClose + " ".repeat(Math.max(0, padding)) + "}").getBytes(StandardCharsets.UTF_8);
     }
 }

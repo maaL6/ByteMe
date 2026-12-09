@@ -1,47 +1,70 @@
-# 📦 Cấu Trúc Kiểm Thử Tải ByteMe Trên Kaggle
+# Đóng gói và chạy Benchmark ByteMe trên Kaggle CPU
 
-Dự án đã được phân chia rõ ràng thành 2 thư mục:
+Bộ công cụ trong thư mục này hỗ trợ đóng gói độc lập cả bản Pha 1 và Pha 2 để chạy benchmark đối chứng tuần tự trên Kaggle CPU (`No GPU/TPU`, không dùng Docker), sau đó tổng hợp trực tiếp thành số liệu thực nghiệm và biểu đồ.
 
-```
+**Trạng thái hiện tại:** Đã thực thi hoàn tất trên Kaggle Cloud (`tungbeng/byteme-phase-2-benchmark`, Version 1, `KernelWorkerStatus.COMPLETE`). Kết quả thô, biểu đồ và phân tích được lưu tại [kaggle/results/phase2-final-kaggle/README.md](../results/phase2-final-kaggle/README.md) (tách biệt với bản baseline lịch sử Pha 1 tại [kaggle/results/phase1-baseline/README.md](../results/phase1-baseline/README.md)).
+
+## Cấu trúc tệp
+
+```text
 kaggle/
-├── dataset/             <--- Thư mục dùng để upload tạo Kaggle Dataset (không commit, tạo ở bước 0)
-│   ├── application.jar  (Spring Boot Java 21 build artifact)
-│   ├── schema.sql       (bản sao src/main/resources/db/schema.sql)
-│   └── seed.sql         (bản sao src/main/resources/db/seed.sql)
-│
-└── script/              <--- Các kịch bản test & notebook
-    ├── byteme_kaggle_benchmark.ipynb  (Notebook: cài MySQL/Java/k6, chạy server, chạy k6, vẽ biểu đồ)
-    └── README.md                      (File hướng dẫn này)
+├── results/
+│   ├── phase1-baseline/                 # Kết quả lịch sử Pha 1 (commit ed8be73)
+│   └── phase2-final-kaggle/             # Kết quả đối chứng Pha 1 vs Pha 2 mới nhất trên Kaggle CPU
+│       ├── README.md
+│       ├── kaggle_environment_manifest.json
+│       ├── kaggle_benchmark_summary.json
+│       ├── kaggle_comparison.csv
+│       ├── rps_comparison.png
+│       ├── p95_p99_latency_comparison.png
+│       ├── b6_status_and_b5_sql.png
+│       └── phase{1,2}_B{0..7}_{summary.json,k6.txt}
+└── script/
+    ├── benchmarks/
+    │   ├── common.js                    # Tiện ích login & reset token
+    │   ├── b0_historical.js             # Kịch bản hỗn hợp lịch sử (500 VUs, 25% login BCrypt)
+    │   ├── b1_menu_read.js              # Đọc thực đơn công khai (tối đa 300 VUs)
+    │   ├── b2_search_read.js            # Tìm kiếm món ăn công khai
+    │   ├── b3_auth.js                   # Đăng nhập BCrypt cost=10
+    │   ├── b4_cart.js                   # Đọc/thêm giỏ hàng trên 17 món ACTIVE (tối đa 100 VUs)
+    │   ├── b5_order_list.js             # Tra cứu danh sách đơn hàng phân trang
+    │   ├── b6_checkout.js               # Đua checkout 20 VUs tranh chấp tồn kho 5 món (14..18)
+    │   └── b7_mixed.js                  # Kịch bản hỗn hợp có trọng số
+    ├── byteme_kaggle_benchmark.ipynb    # Notebook Kaggle tự động chạy đối chứng Pha 1 vs Pha 2
+    └── README.md
 ```
 
 ---
 
-## 🚀 Hướng Dẫn Sử Dụng Nhanh
+## Quy trình tái lập trên Kaggle CPU
 
-### 0. Chuẩn bị thư mục dataset
-Các file trong `kaggle/dataset/` không được commit. Build jar từ code hiện tại rồi copy cùng schema/seed:
+### Bước 1: Đóng gói Kaggle Dataset ở máy cục bộ
+
+Chạy từ thư mục gốc dự án (yêu cầu Git tag `p1-frozen-for-phase2` và JDK 21):
 
 ```sh
-./mvnw -DskipTests package
-mkdir -p kaggle/dataset
-cp target/application.jar src/main/resources/db/schema.sql src/main/resources/db/seed.sql kaggle/dataset/
+python scripts/prepare-kaggle-dataset.py
 ```
 
-> **Lưu ý:** schema đã được rút gọn cho phase 1 (bỏ cột `version`, CHECK, cột generated,
-> view `order_totals` và các index tối ưu). Nếu đã có dataset `byteme-dataset` từ trước,
-> phải build lại jar và **upload lại cả ba file** `application.jar`, `schema.sql`, `seed.sql`
-> (Kaggle: mở dataset ➔ **New Version**) để jar và schema cùng phiên bản; jar cũ vẫn ánh xạ cột `version` nên lỗi với schema mới.
+Script thực hiện các thao tác:
+1. Build `application-phase1.jar` từ git worktree tạm của tag `p1-frozen-for-phase2`.
+2. Build `application-phase2.jar` từ mã nguồn Pha 2 hiện tại (kèm `application.jar`).
+3. Sao chép `schema.sql`, `seed.sql`, `reset-db.sql` và `kaggle/script/benchmarks/*.js` vào `kaggle/dataset/`.
+4. Sinh `kaggle/dataset/SHA256SUMS.txt` để notebook xác minh toàn vẹn trước khi chạy benchmark.
 
-### 1. Upload Dataset lên Kaggle
-1. Vào [Kaggle Datasets](https://www.kaggle.com/datasets) ➔ Nhấn **New Dataset**.
-2. Đặt tên Dataset: `byteme-dataset`.
-3. Kéo thả toàn bộ các file trong thư mục `kaggle/dataset` (hoặc nén thư mục `kaggle/dataset` lại rồi kéo thả lên).
-4. Nhấn **Create**.
+*(Thư mục `kaggle/dataset/` được cấu hình trong `.gitignore` và không đẩy lên GitHub.)*
 
-### 2. Tạo Notebook và Chạy
-1. Vào Kaggle Notebooks ➔ Nhấn **New Notebook** (hoặc chọn **File ➔ Upload Notebook** và chọn file `kaggle/script/byteme_kaggle_benchmark.ipynb`).
-2. Ở cột **Notebook Settings** (bên phải):
-   * **Accelerator**: Chọn **None** (CPU để có 4 vCPUs và 30 GB RAM).
-   * **Internet**: Bật **ON** (bắt buộc).
-3. Nhấn **+ Add Input** ở góc trên bên phải ➔ Chọn tab **Your Datasets** ➔ Add dataset `byteme-dataset` vừa tạo.
-4. Bấm **Run All** để chạy toàn bộ quá trình kiểm thử tải và xem biểu đồ kết quả.
+### Bước 2: Đẩy Dataset và Notebook (Private) lên Kaggle
+
+1. Cập nhật dataset `tungbeng/byteme-phase2-benchmark-dataset` (Private) từ thư mục `kaggle/dataset/`.
+2. Cập nhật hoặc chạy notebook [byteme_kaggle_benchmark.ipynb](byteme_kaggle_benchmark.ipynb) trên **Kaggle Notebooks** với cấu hình:
+   - **Accelerator:** `None` (CPU 4 vCPU / ~31.3 GiB RAM)
+   - **Internet:** `On` (để cài `openjdk-21-jdk-headless`, `mysql-server` và tải `k6 v0.56.0`)
+   - **Visibility:** `Private`
+
+### Bước 3: Thu thập và kiểm tra đầu ra
+
+Notebook tự động thực hiện kiểm tra `SHA256SUMS.txt`, sinh khóa RSA 2048-bit tạm thời (xóa trong khối `finally`), chạy tuần tự Pha 1 rồi Pha 2 qua toàn bộ bộ kịch bản:
+- Đo N+1 SQL trên `GET /api/orders` (20 warm requests) và xác minh phân trang `b5_pagination_audit`.
+- Thực thi `B0` đến `B7` với thống kê đầy đủ `p(90)`, `p(95)`, `p(99)`, `max`, kết hợp audit khóa InnoDB (`Innodb_row_lock_*`) và kiểm toán bảo toàn tồn kho món `14..18` sau `B6`.
+- Xóa token JWT khỏi JSON xuất ra và lưu vào `/kaggle/working/kaggle_benchmark_summary.json`, `kaggle_comparison.csv`, `kaggle_environment_manifest.json` cùng các file k6 thô.

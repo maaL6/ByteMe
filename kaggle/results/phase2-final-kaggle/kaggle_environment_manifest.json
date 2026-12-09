@@ -1,0 +1,65 @@
+{
+  "timestamp_utc": "2026-11-21T16:52:33.397292+00:00",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "os_release": [
+    "PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"",
+    "NAME=\"Ubuntu\"",
+    "VERSION_ID=\"24.04\"",
+    "VERSION=\"24.04.5 LTS (Noble Numbat)\"",
+    "VERSION_CODENAME=noble",
+    "ID=ubuntu",
+    "ID_LIKE=debian",
+    "HOME_URL=\"https://www.ubuntu.com/\"",
+    "SUPPORT_URL=\"https://help.ubuntu.com/\"",
+    "BUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"",
+    "PRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"",
+    "UBUNTU_CODENAME=noble",
+    "LOGO=ubuntu-logo"
+  ],
+  "cpu_count": 4,
+  "lscpu_summary": [
+    "CPU(s):                                  4",
+    "Model name:                              AMD EPYC 7B12",
+    "Thread(s) per core:                      2",
+    "Core(s) per socket:                      2",
+    "NUMA node0 CPU(s):                       0-3"
+  ],
+  "memory": {
+    "MemTotal": "32869296 kB",
+    "MemAvailable": "31136460 kB"
+  },
+  "java_version": [
+    "openjdk version \"21.0.13.1\" 2026-11-17",
+    "OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)",
+    "OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)"
+  ],
+  "mysql_version": "mysql  Ver 8.0.46-0ubuntu0.24.04.5 for Linux on x86_64 ((Ubuntu))",
+  "k6_version": "k6 v0.56.0 (commit/50afb99947, go1.23.4, linux/amd64)",
+  "runtime_config": {
+    "jvm_opts": [
+      "-Xms2g",
+      "-Xmx6g"
+    ],
+    "hikari_max_pool_size": 50,
+    "tomcat_threads_max": 200,
+    "open_in_view": false,
+    "bcrypt_cost": 10
+  },
+  "artifact_sha256": {
+    "application-phase1.jar": "14ee56eadd1b0dcfb799ae2468d97618fb5184800c61f60097096093ba7141d3",
+    "application-phase2.jar": "2ac410953e9cde7c0236d9a14b28edb6cdd29abed64929582e19c05ba40993c0",
+    "application.jar": "2ac410953e9cde7c0236d9a14b28edb6cdd29abed64929582e19c05ba40993c0",
+    "benchmarks/b0_historical.js": "5d2ea0ae192032f3c3890376e2e23e95bd777b7ef7a66fdc958ed2f3a7ceee15",
+    "benchmarks/b1_menu_read.js": "331a7629ef56e4acf928ae5b2499ceccf6216323400419d79fd50813eff6d98b",
+    "benchmarks/b2_search_read.js": "76621d2e23f5077b197ce0b62a7761293044baca181e7bad1362ceca48c85cd6",
+    "benchmarks/b3_auth.js": "0d06d77e4a81ffda627201f03c50d7f176670d608bc41a8398ca5c2d94f03f1f",
+    "benchmarks/b4_cart.js": "bf1af7c96cfc7f01b01cdac865536d261477cf88b6e2234621300aa93621b86e",
+    "benchmarks/b5_order_list.js": "53c4c94ff75f88d22fdb8e1157ce3dfa2bde883957078d8483e5a73a4c65bcfc",
+    "benchmarks/b6_checkout.js": "269b2f09bbc06a1340c24f5941662e4287323ff73b7a22e4da39be773c93f72f",
+    "benchmarks/b7_mixed.js": "28e80274ef4280daf7fdb01a0e24d0398b0b6d735706b9a9856493412b14559b",
+    "benchmarks/common.js": "6d55e405cd80f4cdaababad62438c0abeb089cb07c56df376ff9513f7531c249",
+    "reset-db.sql": "3a109d882a78ced385264b9d82f7911b96e38bfb1d75f7cce92928d0a48dfd8e",
+    "schema.sql": "287a0b47c078386182ff1ccc691c7ab2d908e30fb0c578531d9e56f4ee7aa870",
+    "seed.sql": "d8bc88c402e841484200a287309d039c073b0eb4db4fd170d7520ff148a2621e"
+  }
+}

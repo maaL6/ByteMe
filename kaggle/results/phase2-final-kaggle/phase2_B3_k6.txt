@@ -1,0 +1,22 @@
+
+     ✓ POST /api/auth/token status is 200
+     ✓ POST /api/auth/token returned access token
+
+     checks.........................: 100.00% 3518 out of 3518
+     data_received..................: 1.7 MB  29 kB/s
+     data_sent......................: 378 kB  6.3 kB/s
+     http_req_blocked...............: avg=11.39µs  min=3µs      med=6.56µs   max=623.99µs p(90)=8.01µs   p(95)=10.16µs  p(99)=226.26µs
+     http_req_connecting............: avg=3.25µs   min=0s       med=0s       max=560.09µs p(90)=0s       p(95)=0s       p(99)=166.91µs
+     http_req_duration..............: avg=194.58ms min=77.14ms  med=146.73ms max=513.57ms p(90)=384.75ms p(95)=421.7ms  p(99)=474.88ms
+       { expected_response:true }...: avg=194.58ms min=77.14ms  med=146.73ms max=513.57ms p(90)=384.75ms p(95)=421.7ms  p(99)=474.88ms
+   ✓ http_req_failed................: 0.00%   0 out of 1759
+     http_req_receiving.............: avg=597.6µs  min=24.65µs  med=144.13µs max=12.71ms  p(90)=2.1ms    p(95)=3.15ms   p(99)=6.55ms  
+     http_req_sending...............: avg=36.3µs   min=8.88µs   med=27.02µs  max=4.22ms   p(90)=41.16µs  p(95)=54.28µs  p(99)=130.6µs 
+     http_req_tls_handshaking.......: avg=0s       min=0s       med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=193.95ms min=76.98ms  med=145.57ms max=513.51ms p(90)=382.06ms p(95)=419.14ms p(99)=472.09ms
+     http_reqs......................: 1759    29.283662/s
+     iteration_duration.............: avg=245.73ms min=127.71ms med=197.51ms max=564.25ms p(90)=436.04ms p(95)=473.37ms p(99)=526.8ms 
+     iterations.....................: 1759    29.283662/s
+     vus............................: 1       min=1            max=19
+     vus_max........................: 20      min=20           max=20
+
