@@ -3,6 +3,37 @@ spring:
     name: byteme
   autoconfigure:
     exclude: org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3s
+      key-prefix: "byteme:menu:v1:"
+  data:
+    redis:
+      # Cache thực đơn và bộ đếm đăng nhập dùng kết nối Redis này.
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      connect-timeout: 500ms
+      timeout: 500ms
+      repositories:
+        enabled: false
+  rabbitmq:
+    username: ${RABBITMQ_USERNAME:byteme}
+    password: ${RABBITMQ_PASSWORD:local-development-only}
+    connection-timeout: 2s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        prefetch: 1
+        concurrency: ${FLASH_SALE_WORKERS:2}
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-attempts: 4
+          initial-interval: 500ms
+          multiplier: 2
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -54,14 +85,6 @@ spring:
   transaction:
     # Transaction mặc định chạy tối đa 10 s; quá hạn thì rollback và trả 503.
     default-timeout: ${TX_DEFAULT_TIMEOUT:10s}
-  data:
-    redis:
-      # Chỉ dùng khi auth.login.store=redis. Redis chậm thì login trả 503 sau 500 ms, không treo.
-      host: ${SPRING_DATA_REDIS_HOST:localhost}
-      timeout: 500ms
-      connect-timeout: 500ms
-      repositories:
-        enabled: false
   threads:
     virtual:
       # Java 21 virtual threads cho Tomcat: xử lý nhiều request đồng thời hơn trên 4 vCPU.
@@ -88,8 +111,10 @@ auth:
 management:
   health:
     redis:
-      # Mặc định không dùng Redis; compose.scale.yaml bật lại khi auth.login.store=redis.
+      # Cache thực đơn có thể đọc từ MySQL khi Redis lỗi; compose.scale.yaml bật cho rate limiter.
       enabled: ${MANAGEMENT_HEALTH_REDIS_ENABLED:false}
+    rabbit:
+      enabled: false
   # Pha 2 (ADR-01): số đo phía server cho benchmark. /actuator/prometheus chỉ trả lời request từ
   # loopback (SecurityConfiguration); số theo URI dùng mẫu route nên không phình theo ID.
   endpoints:

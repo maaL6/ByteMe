@@ -1,5 +1,7 @@
 # Connection values are supplied by Testcontainers via DynamicPropertySource.
 spring:
+  cache:
+    type: none
   datasource:
     hikari:
       # Test dọn/nạp dữ liệu bằng JdbcTemplate NGOÀI transaction, nên cần autocommit như mặc định.
@@ -9,3 +11,11 @@ spring:
     show-sql: false
     properties:
       hibernate.connection.provider_disables_autocommit: false
+
+byteme:
+  flash-sale:
+    messaging-enabled: false
+  notifications:
+    enabled: false
+  sales-report:
+    enabled: false

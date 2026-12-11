@@ -1,4 +1,4 @@
--- ByteMe: MySQL 8.4, seven business tables. Times are UTC.
+-- ByteMe: MySQL 8.4. Times are UTC.
 -- Initializes missing tables; existing tables are not automatically upgraded.
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;
 SET time_zone = '+00:00';
@@ -99,6 +99,10 @@ CREATE TABLE IF NOT EXISTS `orders` (
     `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),
+    KEY `ix_orders_queue_created` (`created_at`, `id`, `status`, `order_type`),
+    KEY `ix_orders_status_type` (`status`, `order_type`),
+    KEY `ix_orders_status_created_id` (`status`, `created_at`, `id`),
+    KEY `ix_orders_user_created` (`user_id`, `created_at`),
     CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT `fk_orders_confirmed_by` FOREIGN KEY (`confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
@@ -115,4 +119,87 @@ CREATE TABLE IF NOT EXISTS `order_items` (
     CONSTRAINT `uq_order_items_order_food` UNIQUE (`order_id`, `food_id`),
     CONSTRAINT `fk_order_items_order` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT `fk_order_items_food` FOREIGN KEY (`food_id`) REFERENCES `foods` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS flash_sales (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    food_id BIGINT NOT NULL,
+    sale_price DECIMAL(15,2) NOT NULL,
+    quota INT NOT NULL,
+    remaining INT NOT NULL,
+    starts_at DATETIME(6) NOT NULL,
+    ends_at DATETIME(6) NOT NULL,
+    PRIMARY KEY (id),
+    KEY ix_flash_sale_window (ends_at, starts_at),
+    CONSTRAINT fk_flash_sale_food FOREIGN KEY (food_id) REFERENCES foods (id),
+    CONSTRAINT ck_flash_sale_quota CHECK (quota > 0 AND remaining BETWEEN 0 AND quota),
+    CONSTRAINT ck_flash_sale_price CHECK (sale_price > 0),
+    CONSTRAINT ck_flash_sale_window CHECK (starts_at < ends_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS flash_sale_order_requests (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    sale_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id BIGINT NOT NULL,
+    idempotency_key VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    fulfillment JSON NOT NULL,
+    received_at DATETIME(6) NOT NULL,
+    status VARCHAR(16) NOT NULL,
+    order_id BIGINT NULL,
+    rejection_code VARCHAR(32) NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_flash_sale_request (sale_id, user_id, idempotency_key),
+    UNIQUE KEY uq_flash_request_order (order_id),
+    CONSTRAINT fk_flash_request_sale FOREIGN KEY (sale_id) REFERENCES flash_sales (id),
+    CONSTRAINT fk_flash_request_buyer FOREIGN KEY (user_id) REFERENCES users (id),
+    CONSTRAINT fk_flash_request_order FOREIGN KEY (order_id) REFERENCES orders (id),
+    CONSTRAINT ck_flash_request_status CHECK (
+        (status = 'PENDING' AND order_id IS NULL AND rejection_code IS NULL)
+        OR (status = 'SUCCEEDED' AND order_id IS NOT NULL AND rejection_code IS NULL)
+        OR (status = 'REJECTED' AND order_id IS NULL AND rejection_code IS NOT NULL)
+    )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS flash_sale_outbox (
+    sequence_id BIGINT NOT NULL AUTO_INCREMENT,
+    request_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    PRIMARY KEY (sequence_id),
+    UNIQUE KEY uq_flash_outbox_request (request_id),
+    CONSTRAINT fk_flash_outbox_request FOREIGN KEY (request_id) REFERENCES flash_sale_order_requests (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS order_event_outbox (
+    sequence_id BIGINT NOT NULL AUTO_INCREMENT,
+    event_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    routing_key VARCHAR(64) NOT NULL,
+    payload JSON NOT NULL,
+    PRIMARY KEY (sequence_id),
+    UNIQUE KEY uq_order_event_outbox_event (event_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS customer_notifications (
+    event_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    user_id BIGINT NOT NULL,
+    payload JSON NOT NULL,
+    occurred_at DATETIME(6) NOT NULL,
+    read_at DATETIME(6) NULL,
+    PRIMARY KEY (event_id),
+    KEY ix_customer_notifications_inbox (user_id, occurred_at DESC, event_id DESC),
+    CONSTRAINT fk_customer_notifications_user FOREIGN KEY (user_id) REFERENCES users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS sales_report_orders (
+    order_id BIGINT NOT NULL,
+    sale_date DATE NOT NULL,
+    units_sold BIGINT NOT NULL,
+    completed_order_value DECIMAL(32,2) NOT NULL,
+    PRIMARY KEY (order_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS sales_report_daily (
+    sale_date DATE NOT NULL,
+    completed_orders BIGINT NOT NULL,
+    units_sold BIGINT NOT NULL,
+    completed_order_value DECIMAL(32,2) NOT NULL,
+    PRIMARY KEY (sale_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

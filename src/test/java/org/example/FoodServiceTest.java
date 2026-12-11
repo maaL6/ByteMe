@@ -16,11 +16,12 @@ import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
 import org.example.service.FoodService;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 class FoodServiceTest {
     private final FoodRepository foods = mock(FoodRepository.class);
     private final CategoryRepository categories = mock(CategoryRepository.class);
-    private final FoodService service = new FoodService(foods, categories);
+    private final FoodService service = new FoodService(foods, categories, mock(ApplicationEventPublisher.class));
 
     private static FoodRequest request(String name) {
         return request(1L, name);
@@ -74,7 +75,11 @@ class FoodServiceTest {
 
     @Test void createUsesDefaultsAndChecksNameAcrossWholeMenu() {
         when(categories.existsById(1L)).thenReturn(true);
-        when(foods.save(any())).thenAnswer(call -> call.getArgument(0));
+        when(foods.save(any())).thenAnswer(call -> {
+            Food food = call.getArgument(0);
+            food.setId(7L);
+            return food;
+        });
 
         var created = service.createFood(request("  Cơm Gà "));
         assertEquals("Cơm Gà", created.name());

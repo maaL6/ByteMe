@@ -16,8 +16,10 @@ import org.example.dto.FoodDto;
 import org.example.service.FoodService;
 import org.example.dto.*;
 import org.example.entity.*;
+import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
 import org.example.service.OrderService;
+import org.example.service.OrderEventPublisher;
 import org.example.shared.api.Role;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -36,8 +38,8 @@ class OrderServiceTest {
         orders = mock(OrderRepository.class);
         carts = mock(CartService.class);
         foods = mock(FoodService.class);
-        service = new OrderService(orders, carts, foods, Clock.fixed(NOW, ZoneOffset.UTC));
-        // Hủy có điều kiện: một transaction thành công, các yêu cầu cùng đơn sau đó nhận 409.
+        service = new OrderService(orders, mock(OrderReadRepository.class), carts, foods,
+                mock(OrderEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
         when(orders.cancelIf(anyLong(), any(), any(), any(), anySet())).thenReturn(1);
     }
 

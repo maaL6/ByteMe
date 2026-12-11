@@ -2,7 +2,7 @@
 
 Backend REST API đặt món cho nhà hàng phục vụ một cơ sở duy nhất, hỗ trợ ăn tại chỗ (`DINE_IN`) và giao hàng tận nơi (`DELIVERY`).
 
-- **Ngôn ngữ & Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4, Spring Data JPA, Spring Security (JWT RS256).
+- **Ngôn ngữ & Nền tảng:** Java 21, Spring Boot 3.5.16, MySQL 8.4, Spring Data JPA, Spring Security (JWT RS256), Redis cho cache thực đơn và RabbitMQ cho Flash Sale.
 - **Tài liệu API:**
   - Swagger UI: http://localhost:8080/swagger-ui/index.html
   - Đặc tả OpenAPI 3.0: http://localhost:8080/openapi.yaml
@@ -76,7 +76,7 @@ python3 -m venv .venv
 # Chuẩn bị bản sao khóa phân quyền cho container Docker
 python scripts/prepare-docker-keys.py
 
-# Khởi chạy MySQL và Backend
+# Khởi chạy MySQL, Redis, RabbitMQ và backend
 docker compose up --build -d
 
 # Nạp dữ liệu mẫu vào MySQL (chạy một lần)
@@ -84,9 +84,9 @@ docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYS
 ```
 
 #### Cách 2: Chạy trực tiếp trên máy host (Local JVM)
-1. Chạy riêng container MySQL:
+1. Chạy các container MySQL, Redis và RabbitMQ:
    ```sh
-   docker compose up mysql -d
+   docker compose up -d mysql redis rabbitmq
    ```
 2. Khởi chạy backend qua Maven Wrapper:
    - **Linux / macOS**:
@@ -97,6 +97,22 @@ docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYS
      ```powershell
      $env:DB_URL="jdbc:mysql://localhost:3306/starter"; $env:DB_USERNAME="starter"; $env:DB_PASSWORD="local-development-only"; .\mvnw.cmd spring-boot:run
      ```
+
+Khi chạy trên máy host, backend mặc định kết nối Redis qua `localhost:6379`.
+Nếu đổi cổng publish `REDIS_PORT` trong Compose, đặt `SPRING_DATA_REDIS_PORT`
+tương ứng cho JVM. Các backend cùng môi trường dùng chung Redis và cache prefix.
+RabbitMQ mặc định ở `localhost:5672`. Nếu đổi `RABBITMQ_PORT` trong Compose, đặt
+`SPRING_RABBITMQ_PORT` tương ứng khi chạy JVM. Khi đổi thông tin RabbitMQ, cung cấp
+`RABBITMQ_USERNAME` và `RABBITMQ_PASSWORD` cho cả broker và backend.
+
+Nếu database đã ở Pha 2 và có dữ liệu, áp dụng [migration V5](src/main/resources/db/migration/V5__flash_sales.sql) và [migration V6](src/main/resources/db/migration/V6__customer_notifications.sql) trước khi chạy phiên bản có Flash Sale và thông báo. Nếu đã áp dụng V5, chạy lệnh cho V6.
+
+```sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V5__flash_sales.sql
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V6__customer_notifications.sql
+```
+
+Áp dụng thêm [migration V7 theo hướng dẫn báo cáo bán hàng](#86-cqrs-cho-báo-cáo-bán-hàng-người-2) để nạp báo cáo từ các đơn hiện có.
 
 ### Bước 3: Tài khoản thử nghiệm (Seed Accounts)
 Sau khi nạp `seed.sql`, hệ thống có sẵn các tài khoản với mật khẩu chung là **`ByteMeDemo!2026`**:
@@ -207,7 +223,7 @@ Client không gửi danh sách món hay đơn giá; hệ thống tự đọc t�
 | Tài liệu | Đường dẫn | Nội dung chính |
 | :--- | :--- | :--- |
 | **Kiến trúc hệ thống** | [docs/architecture-single-restaurant.md](docs/architecture-single-restaurant.md) | Phân tầng theo nhiệm vụ, sequence diagrams tạo đơn & hủy đơn, quy tắc transaction |
-| **Thiết kế CSDL** | [docs/database-design.md](docs/database-design.md) | Schema 7 bảng MySQL, khóa ngoại, chỉ mục, snapshot giá và múi giờ UTC |
+| **Thiết kế CSDL** | [docs/database-design.md](docs/database-design.md) | Schema MySQL, khóa ngoại, chỉ mục, snapshot giá và múi giờ UTC |
 | **Đặc tả Use Cases** | [docs/Project KTPM.md](<docs/Project KTPM.md>) | Đặc tả chi tiết 18 use cases (UC01–UC18), actors, điều kiện tiên quyết và mã lỗi |
 | **Báo cáo Bảo mật** | [docs/security-report.md](docs/security-report.md) | Kết quả quét lỗ hổng OWASP ZAP và kiểm thử phân quyền BOLA |
 
@@ -253,3 +269,46 @@ Số đo local (Kaggle còn chờ): khi 100 luồng login chạy song song, brow
 - **Kiểm thử tải trên Kaggle CPU:** kịch bản k6 mới trong `kaggle/script/`, số liệu lưu `kaggle/results/phase2-<tên>/`.
 - **Login + browse song song:** `k6 run scripts/k6/login-browse.js` (cần nới `AUTH_LOGIN_EMAIL_LIMIT`, `AUTH_LOGIN_IP_LIMIT`).
 
+### 8.4 Flash Sale (Người 2)
+
+| Method | Endpoint | Quyền | Kết quả |
+| --- | --- | --- | --- |
+| GET | `/api/flash-sales` | Public | Xem chương trình đang mở và quota còn lại tại thời điểm đọc |
+| POST | `/api/flash-sales` | ADMIN | Tạo sale cho một món với giá, quota và thời gian bắt đầu/kết thúc |
+| POST | `/api/flash-sales/{saleId}/order-requests` | CUSTOMER | Đặt một suất với thông tin bàn hoặc giao hàng, kèm `Idempotency-Key` |
+| GET | `/api/flash-sale-order-requests/{id}` | CUSTOMER sở hữu yêu cầu | Xem `PENDING`, `SUCCEEDED` kèm `orderId` hoặc `REJECTED` kèm lý do |
+
+- **Queue-Based Load Leveling** dùng RabbitMQ giữ các yêu cầu khi lưu lượng tăng đột biến. Mỗi backend mặc định chạy hai worker (`FLASH_SALE_WORKERS`). MySQL chốt quota, tồn kho, giá sale và đơn trong cùng một giao dịch.
+- **Asynchronous Request-Reply** trả `202 Accepted`, `Location` và `Retry-After` cho yêu cầu đang chờ. Khách có thể tra kết quả qua `Location`. Yêu cầu nhận trong khung giờ sale có thể được xử lý sau khi sale đóng.
+- **Transactional Outbox** lưu yêu cầu cùng bản ghi cần phát trong MySQL rồi chuyển sang RabbitMQ khi broker hoạt động. Gửi lại cùng khóa và thông tin trả về yêu cầu đã lưu. Worker xử lý lại thông điệp mà vẫn chỉ tạo tối đa một đơn.
+
+Mỗi yêu cầu mua một suất. Khi hủy đơn thành công, hệ thống hoàn tồn kho theo luồng đơn hàng và giữ nguyên quota đã dùng của chương trình. Lỗi kỹ thuật vượt số lần thử đưa thông điệp sang `byteme.flash-sale.orders.dead`. Yêu cầu vẫn `PENDING` cho đến khi vận hành xử lý lỗi và phát lại thông điệp vào `byteme.flash-sale.orders`.
+
+Chạy `./mvnw test -Dtest=FlashSaleIntegrationTest` với Docker để kiểm tra tranh mua 50 suất bằng 200 yêu cầu và phục hồi sau khi RabbitMQ gián đoạn. Script benchmark đọc hiện có tắt Flash Sale, thông báo và báo cáo bán hàng để chạy đúng workload đã dùng trước đó.
+
+### 8.5 Thông báo trong app (Người 2)
+
+Khách nhận thông báo khi có kết quả Flash Sale và khi đơn hàng đổi trạng thái. Khách có thể tích hợp hai API sau vào màn hình thông báo.
+
+| Method | Endpoint | Kết quả |
+| --- | --- | --- |
+| GET | `/api/notifications?page=0&size=20` | Danh sách thông báo của khách đang đăng nhập, mới nhất trước. `readAt` rỗng khi chưa đọc. |
+| PUT | `/api/notifications/{id}/read` | Đánh dấu đã đọc, trả `204`. Gọi lại giữ thời điểm đọc lần đầu. ID của khách khác trả `404`. |
+
+**Publisher–Subscriber** dùng topic exchange `byteme.order-events`. Hàng đợi `byteme.customer-notifications` đăng ký `orders.status.*` và `flash-sale.result.*`. Bên nhận khác có thể bind hàng đợi riêng vào cùng exchange.
+
+**Transactional Outbox** ghi sự kiện trong giao dịch cập nhật đơn hoặc kết quả Flash Sale. Relay đọc các sự kiện đã commit và xóa từng bản ghi sau khi RabbitMQ xác nhận đã định tuyến. Worker lưu hộp thư theo ID sự kiện, giúp phát lại an toàn và giữ nguyên dấu đã đọc. Worker ngừng hoạt động tạm thời có thể xử lý tiếp sau khi chạy lại. Thông điệp vượt số lần thử nằm trong `byteme.customer-notifications.dead` để vận hành kiểm tra và phát lại.
+
+### 8.6 CQRS cho báo cáo bán hàng (Người 2)
+
+`GET /api/reports/sales/daily?from=2026-09-26&to=2026-09-30` dành cho ADMIN. Khoảng ngày theo UTC, tính cả hai đầu và tối đa 366 ngày. API trả các ngày đã có đơn hoàn tất. Mỗi dòng có `completedOrders`, `unitsSold` và `completedOrderValue` tính bằng VND theo số lượng và đơn giá đã lưu lúc đặt. ByteMe ghi nhận giá trị đơn hoàn tất theo trạng thái đơn hàng.
+
+**CQRS** dùng `sales_report_daily` làm mô hình đọc. Worker đăng ký `orders.status.completed` qua hàng đợi riêng `byteme.sales-report` trên exchange `byteme.order-events`. Worker lấy số lượng và đơn giá của một đơn đã commit, rồi ghi dấu theo mã đơn và cộng vào bảng theo ngày trong cùng một giao dịch. Phát lại đơn đã ghi nhận giữ nguyên tổng. Báo cáo có thể cập nhật trễ khi worker đang xử lý hàng đợi. Thông điệp vượt số lần thử nằm trong `byteme.sales-report.dead`.
+
+Với MySQL đang có dữ liệu, áp dụng [V7](src/main/resources/db/migration/V7__sales_report.sql) để nạp báo cáo từ các đơn đã hoàn tất. Chạy V7 sau khi nạp `seed.sql` nếu muốn xem dữ liệu mẫu trong báo cáo. Dừng các backend đang ghi đơn và các worker báo cáo trong lúc chạy V7 để snapshot và tổng theo ngày đồng nhất. Các lệnh dưới đây áp dụng cho một backend Docker Compose.
+
+```sh
+docker compose stop backend
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V7__sales_report.sql
+docker compose up --build -d backend
+```

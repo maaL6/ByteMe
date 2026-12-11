@@ -5,20 +5,28 @@ import org.example.common.BusinessException;
 import org.example.dto.FoodDto;
 import org.example.dto.CreateOrderRequest;
 import org.example.dto.OrderDto;
+import org.example.dto.OrderItemDto;
 import org.example.dto.OrderPage;
+import org.example.dto.OrderReadHeader;
+import org.example.dto.OrderReadItem;
 import org.example.entity.*;
+import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
 import org.example.shared.api.Role;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -27,10 +35,19 @@ public class OrderService {
     private static final List<OrderStatus> EMPLOYEE_QUEUE =
             List.of(OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING);
 
+    private static final String EMPLOYEE_QUEUE_JSON = EMPLOYEE_QUEUE.stream()
+            .map(OrderStatus::name)
+            .collect(Collectors.joining("\",\"", "[\"", "\"]"));
+
     private final OrderRepository orders;
+    private final OrderReadRepository orderReads;
     private final CartService cartService;
     private final FoodService foodService;
+    private final OrderEventPublisher orderEvents;
     private final Clock clock;
+
+    @Value("${byteme.orders.cqrs-enabled:false}")
+    private boolean cqrsEnabled;
 
     // Checkout runs atomically.
     @Transactional
@@ -39,8 +56,31 @@ public class OrderService {
         Map<Long, Integer> cart = cartService.getItemsForCheckout(customerId);
         if (cart.isEmpty()) throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
 
+        // Pha 2 (ADR-05): chèn header và dọn giỏ trước để rút ngắn thời gian giữ khóa món.
+        Order saved = orders.save(newOrder(customerId, input));
+        cartService.clearCart(customerId);
+        // Trừ kho theo mã món tăng dần, rồi thêm dòng đơn theo thứ tự giỏ hàng.
+        // Lỗi kho sẽ rollback cả header và thao tác dọn giỏ.
+        Map<Long, FoodDto> reserved = foodService.reserveStock(cart);
+        cart.forEach((foodId, quantity) -> {
+            FoodDto food = reserved.get(foodId);
+            addItem(saved, food, food.price(), quantity);
+        });
+        return OrderDto.fromEntity(saved);
+    }
+
+    @Transactional
+    public Optional<Long> createFlashSaleOrder(long customerId, CreateOrderRequest input, long foodId, BigDecimal salePrice) {
+        return foodService.reserveFlashSalePortion(foodId).map(food -> {
+            Order order = newOrder(customerId, input);
+            addItem(order, food, salePrice, 1);
+            return orders.save(order).getId();
+        });
+    }
+
+    private Order newOrder(long customerId, CreateOrderRequest input) {
         Instant now = now();
-        Order order = Order.builder()
+        return Order.builder()
                 .userId(customerId)
                 .orderType(input.orderType())
                 .status(OrderStatus.PENDING)
@@ -53,26 +93,16 @@ public class OrderService {
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
-        // Pha 2 (ADR-05): sắp xếp để vùng giữ khóa trên hàng món càng ngắn càng tốt.
-        // 1) Phần không tranh chấp giữa các khách chạy trước: chèn header đơn, dọn giỏ (một câu DELETE).
-        Order saved = orders.save(order);
-        cartService.clearCart(customerId);
-        // 2) Vùng tranh chấp: trừ kho mọi món theo mã tăng dần (UPDATE có điều kiện, giữ khóa X tới commit),
-        //    đọc ảnh chụp tên/giá rồi thêm dòng đơn. Dòng đơn được chèn khi commit (cascade); khóa S do FK
-        //    order_items -> foods tương thích với khóa X transaction đã giữ nên không deadlock.
-        //    Lỗi kho (thiếu/ngừng bán) ném ra ở đây -> rollback cả header và giỏ.
-        Map<Long, FoodDto> reserved = foodService.reserveStock(cart);
-        cart.forEach((foodId, quantity) -> {
-            FoodDto food = reserved.get(foodId);
-            saved.getItems().add(OrderItem.builder()
-                    .order(saved)
-                    .foodId(foodId)
-                    .foodName(food.name())
-                    .unitPrice(food.price())
-                    .quantity(quantity)
-                    .build());
-        });
-        return OrderDto.fromEntity(saved);
+    }
+
+    private static void addItem(Order order, FoodDto food, BigDecimal price, int quantity) {
+        order.getItems().add(OrderItem.builder()
+                .order(order)
+                .foodId(food.id())
+                .foodName(food.name())
+                .unitPrice(price)
+                .quantity(quantity)
+                .build());
     }
 
     @Transactional(readOnly = true)
@@ -88,9 +118,26 @@ public class OrderService {
         // Customers only see their own orders.
         Long ownerId = role == Role.CUSTOMER ? userId : null;
 
-        List<OrderDto> content = orders.findPage(ownerId, statuses, type, page, size).stream()
-                .map(OrderDto::fromEntity).toList();
-        return new OrderPage(content, page, size, orders.countMatching(ownerId, statuses, type));
+        List<OrderDto> content = cqrsEnabled
+                ? readProjections(ownerId, statuses, type, page, size)
+                : orders.findPage(ownerId, statuses, type, page, size).stream().map(OrderDto::fromEntity).toList();
+        long total = role == Role.EMPLOYEE && status == null
+                ? orders.countEmployeeQueue(EMPLOYEE_QUEUE_JSON, type == null ? null : type.name())
+                : orders.countMatching(ownerId, statuses, type);
+        return new OrderPage(content, page, size, total);
+    }
+
+    private List<OrderDto> readProjections(Long ownerId, List<OrderStatus> statuses, OrderType type, int page, int size) {
+        List<OrderReadHeader> headers = orderReads.findHeaders(ownerId, statuses, type, page, size);
+        if (headers.isEmpty()) return List.of();
+
+        var orderIds = headers.stream().map(OrderReadHeader::id).toList();
+        Map<Long, List<OrderItemDto>> items = orderReads.findItems(orderIds).stream()
+                .collect(Collectors.groupingBy(OrderReadItem::orderId,
+                        Collectors.mapping(OrderReadItem::toDto, Collectors.toUnmodifiableList())));
+        return headers.stream()
+                .map(header -> header.toDto(items.getOrDefault(header.id(), List.of())))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -166,11 +213,12 @@ public class OrderService {
         // JPA persists changes at commit.
         order.setStatus(next);
         order.setUpdatedAt(now);
+        orderEvents.recordStatusChange(order.getUserId(), order.getId(), next, now);
         return order;
     }
 
     // Validate fields for each order type.
-    private static CreateOrderRequest applyOrderTypeRules(CreateOrderRequest input) {
+    static CreateOrderRequest applyOrderTypeRules(CreateOrderRequest input) {
         String note = trimToNull(input.note());
         if (input.orderType() == OrderType.DINE_IN) {
             if (input.recipientName() != null || input.shippingPhone() != null || input.shippingAddress() != null
