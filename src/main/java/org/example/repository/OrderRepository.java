@@ -6,10 +6,13 @@ import org.example.entity.Order;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
     // Null owner or type disables that filter.
@@ -26,7 +29,28 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("select count(o) " + FILTER)
     long countMatching(Long userId, Collection<OrderStatus> statuses, OrderType type);
 
+    // Visit one index range per active status. Match the collation of orders.status.
+    @Query(value = """
+            select count(*)
+            from json_table(:activeStatuses, '$[*]' columns (
+                status varchar(20) character set utf8mb4 collate utf8mb4_0900_as_cs path '$'
+            )) active
+            straight_join orders o on o.status = active.status
+            where (:type is null or o.order_type = :type)
+            """, nativeQuery = true)
+    long countEmployeeQueue(String activeStatuses, String type);
+
     default List<Order> findPage(Long userId, Collection<OrderStatus> statuses, OrderType type, int page, int size) {
         return search(userId, statuses, type, PageRequest.of(page, size));
     }
+
+    // Chuyển đơn sang CANCELLED chỉ khi đơn còn trong một trạng thái cho phép hủy.
+    // Trả 0 nếu đơn đã thay đổi trạng thái (đã hủy/đã hoàn thành...): caller không hoàn kho,
+    // tránh hoàn hai lần khi hai yêu cầu hủy cùng đơn chạy đồng thời.
+    @Modifying
+    @Query("""
+            update Order o
+            set o.status = :nextStatus, o.cancelledAt = :cancelledAt, o.updatedAt = :updatedAt
+            where o.id = :id and o.status in :statuses""")
+    int cancelIf(Long id, OrderStatus nextStatus, Instant cancelledAt, Instant updatedAt, Set<OrderStatus> statuses);
 }

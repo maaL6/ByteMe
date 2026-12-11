@@ -1,10 +1,16 @@
 package org.example.repository;
 
+import jakarta.persistence.LockModeType;
+import org.example.dto.FoodDto;
 import org.example.entity.Food;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface FoodRepository extends JpaRepository<Food, Long> {
     @Query("""
@@ -23,4 +29,36 @@ public interface FoodRepository extends JpaRepository<Food, Long> {
 
     boolean existsByName(String name);
     boolean existsByNameAndIdNot(String name, Long id);
+
+    // Đọc món khử khóa X để nhiều transaction trừ kho cùng một món được tuần tự hóa
+    // và không deadlock với chèn order_items (khóa S do FK) sau này.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select f from Food f where f.id = :id")
+    Optional<Food> findByIdForUpdate(Long id);
+
+    // Pha 2 (ADR-05): trừ kho bằng MỘT câu UPDATE có điều kiện thay cho SELECT ... FOR UPDATE rồi
+    // UPDATE toàn bộ cột. Khóa X trên hàng món được lấy ngay tại câu này và giữ tới commit, nên
+    // không bán vượt kho; tăng version để admin sửa món đồng thời vẫn nhận 409 (ADR-03, E3).
+    // Trả về 0 nếu món không còn ACTIVE, không đủ kho hoặc không tồn tại.
+    @Modifying
+    @Query("""
+            update Food f set f.stockQuantity = f.stockQuantity - :quantity, f.version = f.version + 1
+            where f.id = :id and f.status = 'ACTIVE' and f.stockQuantity >= :quantity""")
+    int decrementStock(Long id, int quantity);
+
+    // Hoàn kho khi hủy đơn: một câu UPDATE, áp dụng cả cho món đã ngừng bán.
+    @Modifying
+    @Query("update Food f set f.stockQuantity = f.stockQuantity + :quantity, f.version = f.version + 1 where f.id = :id")
+    int incrementStock(Long id, int quantity);
+
+    // Ảnh chụp món dạng DTO (không nạp entity vào persistence context) để lấy tên/giá cho dòng đơn.
+    @Query("""
+            select new org.example.dto.FoodDto(f.id, f.categoryId, f.name, f.description, f.price,
+                                                f.imageUrl, f.stockQuantity, f.status)
+            from Food f where f.id in :ids""")
+    List<FoodDto> findSnapshots(Collection<Long> ids);
+
+    default void saveChanges(Food food) {
+        saveAndFlush(food);
+    }
 }
