@@ -162,7 +162,9 @@ class AuthWebAndServiceTest {
                 .andExpect(jsonPath("$.accessToken").value("jwt-token-abc"))
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
                 .andExpect(jsonPath("$.expiresIn").value(5400))
-                .andExpect(jsonPath("$.user.id").value("1"));
+                .andExpect(jsonPath("$.user.id").value("1"))
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
     }
 
     @Test
@@ -180,6 +182,8 @@ class AuthWebAndServiceTest {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string("Retry-After", "1"))
                 .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
                 .andExpect(jsonPath("$.code").value("AUTH_BUSY"));
     }
 }

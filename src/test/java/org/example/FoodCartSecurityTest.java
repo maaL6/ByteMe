@@ -23,8 +23,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
 
 @WebMvcTest({FoodController.class, CartController.class})
 @ActiveProfiles("test")
@@ -160,5 +162,17 @@ class FoodCartSecurityTest {
                 .contentType("application/json").content("{\"foodId\":0,\"quantity\":1}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.fieldErrors[0].field").value("foodId"));
+    }
+
+    @Test void apiAndSwaggerResponsesIncludeContentSecurityPolicy() throws Exception {
+        http.perform(get("/api/foods"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
+        http.perform(get("/swagger-ui/index.html"))
+                .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")))
+                .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")));
+        http.perform(get("/swagger-ui/oauth2-redirect.html"))
+                .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")));
     }
 }
