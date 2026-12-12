@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -14,11 +15,17 @@ import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
 import org.example.service.FoodService;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class FoodServiceTest {
     private final FoodRepository foods = mock(FoodRepository.class);
     private final CategoryRepository categories = mock(CategoryRepository.class);
+    private final EntityManager entityManager = mock(EntityManager.class);
     private final FoodService service = new FoodService(foods, categories);
+
+    {
+        ReflectionTestUtils.setField(service, "entityManager", entityManager);
+    }
 
     private static FoodRequest request(String name) {
         return request(1L, name);
@@ -119,12 +126,20 @@ class FoodServiceTest {
     @Test void reserveStockChecksAndDecrements() {
         var food = food(1, 5, "ACTIVE");
         when(foods.findById(1L)).thenReturn(Optional.of(food));
+        when(foods.reserveStock(1L, 5)).thenReturn(1);
+        doAnswer(call -> {
+            Food refreshed = call.getArgument(0);
+            refreshed.setStockQuantity(refreshed.getStockQuantity() - 5);
+            return null;
+        }).when(entityManager).refresh(food);
         var snapshot = service.reserveStock(1, 5);
         assertEquals(0, food.getStockQuantity());
         assertEquals("Phở", snapshot.name());
         assertEquals(new BigDecimal("40000.00"), snapshot.price());
+        assertEquals(0, snapshot.stockQuantity());
         assertError(BusinessException.Type.CONFLICT, "INSUFFICIENT_STOCK", () -> service.reserveStock(1, 1));
         assertEquals(0, food.getStockQuantity());
+        verify(foods).reserveStock(1L, 5);
 
         when(foods.findById(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
         assertError(BusinessException.Type.CONFLICT, "FOOD_UNAVAILABLE", () -> service.reserveStock(2, 1));
@@ -143,8 +158,15 @@ class FoodServiceTest {
     @Test void releaseStockRestoresEvenForInactiveFood() {
         var food = food(2, 1, "INACTIVE");
         when(foods.findById(2L)).thenReturn(Optional.of(food));
+        when(foods.releaseStock(2L, 3)).thenReturn(1);
+        doAnswer(call -> {
+            Food refreshed = call.getArgument(0);
+            refreshed.setStockQuantity(refreshed.getStockQuantity() + 3);
+            return null;
+        }).when(entityManager).refresh(food);
         service.releaseStock(2, 3);
         assertEquals(4, food.getStockQuantity());
+        verify(foods).releaseStock(2L, 3);
         assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.releaseStock(3, 1));
     }
 }
