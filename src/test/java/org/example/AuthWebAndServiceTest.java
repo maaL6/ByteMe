@@ -164,4 +164,22 @@ class AuthWebAndServiceTest {
                 .andExpect(jsonPath("$.expiresIn").value(5400))
                 .andExpect(jsonPath("$.user.id").value("1"));
     }
+
+    @Test
+    void webLoginReturns503WhenBCryptConcurrencyLimitTimesOut() throws Exception {
+        when(loginService.login(any())).thenThrow(new PasswordHashingBusyException("Quá tải BCrypt"));
+
+        http.perform(post("/api/auth/token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                            "email": "a@example.com",
+                            "password": "Password123!"
+                        }
+                        """))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "1"))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.code").value("AUTH_BUSY"));
+    }
 }
