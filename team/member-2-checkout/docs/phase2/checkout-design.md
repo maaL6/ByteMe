@@ -21,7 +21,7 @@ Header `Idempotency-Key` là **tùy chọn**. Khi gửi header, key phải dài 
 | Cùng user và key nhưng payload khác | `409 IDEMPOTENCY_KEY_REUSED`; không đổi đơn, tồn kho hoặc giỏ. |
 | Cùng key nhưng user khác | Key thuộc phạm vi riêng của từng user. |
 | Checkout thất bại trước commit | Transaction rollback; key không được lưu và có thể dùng lại khi retry. |
-| Deadlock hoặc lock timeout | Transaction rollback; trả `409 CONCURRENT_UPDATE`. Client có thể retry cùng key. |
+| Deadlock hoặc lock timeout | Server tự rollback transaction lỗi và thử lại có giới hạn trong transaction mới (mặc định tối đa 3 lần, backoff 25–100 ms + jitter); nếu hết số lần vẫn tranh chấp khóa mới trả `409 CONCURRENT_UPDATE` để client retry cùng key. |
 
 Payload được chuẩn hóa theo quy tắc `orderType` hiện hành rồi fingerprint bằng SHA-256 trên các trường `orderType`, `tableNumber`, thông tin giao hàng, `paymentMethod` và `note`. Thứ tự thuộc tính JSON không ảnh hưởng fingerprint. Key thành công lưu response ban đầu; nếu đơn bị hủy về sau, replay key vẫn trả response checkout đã lưu, còn `GET /api/orders/{id}` trả trạng thái đơn hiện tại.
 
@@ -36,6 +36,17 @@ Lần hủy đầu khóa đơn, kiểm tra trạng thái, hoàn kho và cập nh
 Concurrency control được bật mặc định qua `byteme.checkout.concurrency-control` hoặc `BYTEME_CHECKOUT_CONCURRENCY_CONTROL`. Cờ tắt chỉ dành cho lượt A của benchmark A/B; khi tắt, ứng dụng cố ý dùng hành vi Pha 1 và bỏ qua idempotency key.
 
 Khi bật, checkout dùng cập nhật tồn kho có điều kiện để chỉ trừ khi món còn ACTIVE và đủ hàng; các món được xử lý theo `foodId` tăng dần. Checkout khóa hàng user trước khi đọc giỏ; nếu có key thì khóa user trước cả khi tra cứu/replay key. `addToCart` khóa user rồi khóa hàng `foods` cần thêm trước khi đọc/tạo giỏ và ghi `cart_items`; `updateCartItem`/`removeCartItem` khóa user trước khi sửa giỏ. Chuyển trạng thái đơn khóa hàng order; hủy hoàn kho theo `foodId` tăng dần. Các thao tác nghiệp vụ chạy trong transaction tương ứng.
+
+### Server-side Retry có giới hạn cho lỗi khóa thoáng qua (A4)
+
+Để tăng độ tin cậy khi xảy ra xung đột khóa thoáng qua dưới tải đồng thời cao (như lịch sử lỗi MySQL deadlock `1213` ở `POST /api/cart/items` hoặc lock wait timeout `1205`), hệ thống bổ sung lớp **Retry phía server có giới hạn** bọc ngoài ranh giới giao dịch:
+
+- **Vị trí kiến trúc & thứ tự AOP:** Đặt tại `org.example.platform.resilience` (`TransientLockRetryConfig`, `TransientLockRetryAspect`) và đăng ký bean ở `AdapterConfiguration`, giữ tầng `org.example.service` không phụ thuộc ngoại lệ hạ tầng Spring DAO (`ArchitectureTest` kiểm chứng). Aspect gắn `@Order(Ordered.HIGHEST_PRECEDENCE + 20)` nên luôn nằm **bên ngoài** `TransactionInterceptor` (`LOWEST_PRECEDENCE`): khi nổ deadlock, transaction cũ rollback xong hoàn toàn rồi lần thử tiếp theo mới mở một transaction MySQL mới (tránh `UnexpectedRollbackException`).
+- **Phân loại lỗi & chống retry chồng tầng:**
+  - Chỉ bắt `PessimisticLockingFailureException` (bao gồm `CannotAcquireLockException` / MySQL deadlock `1213` và lock wait timeout `1205`). Mọi `BusinessException` (`INSUFFICIENT_STOCK`, `EMPTY_CART`, `FOOD_UNAVAILABLE`, `IDEMPOTENCY_KEY_REUSED`, `VALIDATION_ERROR`...) không được bắt và thất bại ngay ở lần đầu.
+  - Bỏ qua các hàm `@Transactional(readOnly = true)` và kiểm tra `TransactionSynchronizationManager.isActualTransactionActive()` để chỉ giao dịch ghi ngoài cùng (ví dụ `OrderService.create`, `CartService.addToCart`, `OrderService.cancel`) điều phối vòng lặp retry, tránh nhân chồng `3 × 3 = 9` lần khi service ngoài gọi sang service trong.
+- **Tham số & Feature Flag:** Cấu hình qua `byteme.transient-retry.*` (`BYTEME_TRANSIENT_RETRY_ENABLED=true`, `BYTEME_TRANSIENT_RETRY_MAX_ATTEMPTS=3` gồm 1 lần gốc + tối đa 2 lần thử lại, `BYTEME_TRANSIENT_RETRY_INITIAL_BACKOFF_MS=25`, `BYTEME_TRANSIENT_RETRY_MAX_BACKOFF_MS=100`, cộng jitter ngẫu nhiên `0..20 ms` để hai luồng vừa đụng khóa không tiếp tục va nhau). Cơ chế tự động tắt khi `BYTEME_TRANSIENT_RETRY_ENABLED=false` hoặc khi chạy lượt đối chứng Pha 1 (`BYTEME_CHECKOUT_CONCURRENCY_CONTROL=false`). Nếu hết `maxAttempts` vẫn tranh chấp khóa, ngoại lệ gốc được ném ra để `GlobalErrors` trả `409 CONCURRENT_UPDATE` như cũ.
+- **Đánh đổi & Kiểm chứng:** Đường chạy bình thường không có xung đột khóa không phát sinh thêm truy vấn hay độ trễ; chỉ khi đụng khóa thực sự, request chịu thêm thời gian chờ `~25–120 ms` đổi lấy việc tự phục hồi mà không đẩy lỗi thoáng qua về phía client. Đã kiểm chứng tự động qua `TransientLockRetryAspectTest` (6 kịch bản AOP/backoff/feature-flag) và `OrderIntegrationTest` (`transientLockFailureDuringCheckoutRetriesInFreshTransactionAndCommitsOnce`, `exhaustedTransientLockRetriesRollBackEveryAttemptCleanly` trên MySQL `8.4.13`).
 
 ## Giới hạn và điểm chưa xử lý
 
