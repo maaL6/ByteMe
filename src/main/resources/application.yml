@@ -31,6 +31,13 @@ auth:
     ip-limit: ${AUTH_LOGIN_IP_LIMIT:100}
     window-seconds: ${AUTH_LOGIN_WINDOW_SECONDS:900}
 byteme:
+  auth:
+    bulkhead:
+      enabled: ${BYTEME_AUTH_BULKHEAD_ENABLED:true}
+      max-concurrent: ${BYTEME_AUTH_BULKHEAD_MAX_CONCURRENT:3}
+      max-waiting: ${BYTEME_AUTH_BULKHEAD_MAX_WAITING:80}
+      max-wait-ms: ${BYTEME_AUTH_BULKHEAD_MAX_WAIT_MS:2500}
+      retry-after-seconds: ${BYTEME_AUTH_BULKHEAD_RETRY_AFTER_SECONDS:1}
   checkout:
     # Benchmark A/B (Pha 2): false = hành vi Pha 1, không kiểm soát đồng thời checkout/hủy đơn.
     # Chỉ đặt false khi chạy lượt A; vận hành luôn để true.

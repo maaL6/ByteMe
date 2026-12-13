@@ -58,4 +58,12 @@ public class AdapterConfiguration {
          @Value("${auth.login.ip-limit}") int ip,@Value("${auth.login.window-seconds}") long window) {
         return new LoginRateLimiter(clock,email,ip,window);
     }
+    @Bean AuthBulkhead authBulkhead(
+            @Value("${byteme.auth.bulkhead.enabled:true}") boolean enabled,
+            @Value("${byteme.auth.bulkhead.max-concurrent:3}") int maxConcurrent,
+            @Value("${byteme.auth.bulkhead.max-waiting:80}") int maxWaiting,
+            @Value("${byteme.auth.bulkhead.max-wait-ms:2500}") long maxWaitMs,
+            @Value("${byteme.auth.bulkhead.retry-after-seconds:1}") long retryAfterSeconds) {
+        return new AuthBulkhead(enabled, maxConcurrent, maxWaiting, maxWaitMs, retryAfterSeconds);
+    }
 }

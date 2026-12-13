@@ -73,6 +73,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/AuthOverloaded'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':
@@ -115,6 +117,8 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/AuthOverloaded'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/foods:
@@ -871,6 +875,20 @@ components:
           schema:
             type: integer
             minimum: 1
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    AuthOverloaded:
+      description: Bulkhead xác thực đã đầy hoặc chờ quá thời hạn; thử lại sau.
+      headers:
+        Retry-After:
+          description: Số giây cần chờ trước khi thử lại.
+          schema:
+            type: integer
+            minimum: 1
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
       content:
         application/json:
           schema:
