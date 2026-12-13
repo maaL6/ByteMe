@@ -23,10 +23,16 @@ info:
     Lỗi được handler/filter của API xử lý có dạng ApiError và Cache-Control:
     no-store. fieldErrors có thể rỗng, kể cả lỗi nghiệp vụ VALIDATION_ERROR.
     HTTP 400 = VALIDATION_ERROR (hoặc PASSWORD_MISMATCH ở đăng ký, EMPTY_CART ở
-    checkout); 401 = UNAUTHENTICATED hoặc INVALID_CREDENTIALS; 403 = FORBIDDEN
-    hoặc ACCOUNT_NOT_ACTIVE ở đăng nhập. HTTP 409 dùng mã nghiệp vụ theo thao tác,
-    CONFLICT cho vi phạm ràng buộc DB (UNIQUE/FK/CHECK), CONCURRENT_UPDATE cho
-    deadlock/hết thời gian chờ khóa. Lỗi không được xử lý cụ thể trả 500 INTERNAL_ERROR.
+    checkout, và dữ liệu vượt độ dài/phạm vi SQLSTATE 22xxx như 1406/1264/1690);
+    401 = UNAUTHENTICATED hoặc INVALID_CREDENTIALS; 403 = FORBIDDEN hoặc
+    ACCOUNT_NOT_ACTIVE ở đăng nhập; 413 = PAYLOAD_TOO_LARGE khi body JSON của Auth
+    vượt giới hạn cấu hình (mặc định 16384 byte); 428 = VERSION_PRECONDITION_REQUIRED
+    khi Admin cập nhật món (PUT /api/foods/{id}) mà thiếu expectedVersion/If-Match;
+    429 = LOGIN_RATE_LIMITED hoặc REGISTER_RATE_LIMITED. HTTP 409 dùng mã nghiệp vụ
+    theo thao tác, CONCURRENCY_CONFLICT cho xung đột phiên bản lạc quan (stale
+    version/@Version), CONFLICT cho vi phạm ràng buộc DB (UNIQUE/FK/CHECK gồm 3819),
+    CONCURRENT_UPDATE cho deadlock/hết thời gian chờ khóa (1213/1205). Lỗi không được
+    xử lý cụ thể trả 500 INTERNAL_ERROR. Mỗi response đính kèm X-Correlation-Id để truy vết.
     Route không tồn tại/method không hỗ trợ, khi vượt qua security, được ánh xạ
     404 NOT_FOUND / 405 METHOD_NOT_ALLOWED. Các mã này không phải lỗi nghiệp vụ
     của một operation hợp lệ trong danh sách bên dưới.
@@ -53,6 +59,11 @@ paths:
         email chuyển về chữ thường. Password giữ nguyên và confirmPassword phải
         khớp chính xác, nếu không trả 400 PASSWORD_MISMATCH. Email hoặc phone đã
         dùng trả 409 ACCOUNT_CONFLICT; đầu vào sai trả 400 VALIDATION_ERROR.
+        Kích thước JSON tối đa mặc định 16384 byte (auth.max-body-bytes), vượt ngưỡng
+        trả 413 PAYLOAD_TOO_LARGE. Quota đăng ký in-memory mặc định 30 request/IP
+        trong cửa sổ 900 giây (auth.register.ip-limit, áp dụng qua remoteAddr của kết nối,
+        tách biệt hoàn toàn với quota đăng nhập); vượt ngưỡng trả 429
+        REGISTER_RATE_LIMITED kèm Retry-After.
       security: []
       requestBody:
         required: true
@@ -73,8 +84,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalServerError'
   /api/auth/token:
@@ -86,12 +101,13 @@ paths:
         Email được trim và chuyển về chữ thường; password giữ nguyên. Sai email
         hoặc password trả 401 INVALID_CREDENTIALS; chỉ sau khi password đúng mới
         kiểm tra trạng thái tài khoản, INACTIVE/LOCKED trả 403 ACCOUNT_NOT_ACTIVE.
-        Quota in-memory mặc định 100 request/IP và 10 request/email đã chuẩn hóa
-        trong cửa sổ 900 giây, cấu hình được qua auth.login. Quota IP tính trước
-        khi đọc body; quota email tính sau khi email/password hợp lệ về định dạng;
-        cả đăng nhập thành công và sai credentials đều tiêu quota. Vượt quota trả
-        429 LOGIN_RATE_LIMITED và Retry-After. JWT RS256 có TTL mặc định 5400 giây
-        (auth.ttl-seconds); chưa có refresh/logout/revocation.
+        Kích thước JSON tối đa mặc định 16384 byte (auth.max-body-bytes), vượt ngưỡng
+        trả 413 PAYLOAD_TOO_LARGE. Quota in-memory mặc định 100 request/IP và
+        10 request/email đã chuẩn hóa trong cửa sổ 900 giây, cấu hình được qua
+        auth.login. Quota IP tính trước khi đọc body; quota email tính sau khi
+        email/password hợp lệ về định dạng; cả đăng nhập thành công và sai credentials
+        đều tiêu quota. Vượt quota trả 429 LOGIN_RATE_LIMITED và Retry-After. JWT RS256
+        có TTL mặc định 5400 giây (auth.ttl-seconds); chưa có refresh/logout/revocation.
       security: []
       requestBody:
         required: true
@@ -111,6 +127,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
         '429':
@@ -207,10 +225,17 @@ paths:
       - $ref: '#/components/parameters/FoodIdPath'
     get:
       tags: [Food]
-      operationId: getActiveFood
-      summary: Xem chi tiết món đang bán
-      description: Món không tồn tại hoặc INACTIVE trả 404 FOOD_NOT_FOUND, áp dụng cả với ADMIN.
-      security: []
+      operationId: getFoodById
+      summary: Xem chi tiết món ăn
+      description: >-
+        Với request ẩn danh, CUSTOMER hoặc EMPLOYEE, chỉ đọc được món ACTIVE
+        (món INACTIVE hoặc không tồn tại trả 404 FOOD_NOT_FOUND). Với ADMIN có
+        Bearer JWT hợp lệ, đọc được cả món ACTIVE và INACTIVE kèm version/ETag
+        mới nhất để phục vụ nhập kho và mở bán lại; ID không tồn tại vẫn trả
+        404 FOOD_NOT_FOUND.
+      security:
+        - {}
+        - bearerAuth: []
       responses:
         '200':
           $ref: '#/components/responses/Food'
@@ -232,8 +257,21 @@ paths:
         description/imageUrl bỏ qua hoặc null sẽ xóa giá trị cũ; stockQuantity/status
         bỏ qua hoặc null giữ nguyên. Có thể đặt status ACTIVE để bán lại. Món không
         tồn tại trả 404 FOOD_NOT_FOUND; categoryId không tồn tại trả 404 CATEGORY_NOT_FOUND.
+        Kiểm soát đồng thời thống nhất (ADR-002): MỌI request PUT /api/foods/{id}
+        BẮT BUỘC truyền expectedVersion (JSON) hoặc header If-Match (kể cả khi chỉ
+        sửa metadata và bỏ qua stockQuantity), nếu thiếu trả 428
+        VERSION_PRECONDITION_REQUIRED; nếu cả hai được gửi nhưng khác giá trị hoặc
+        If-Match sai định dạng trả 400 VALIDATION_ERROR; nếu version không khớp với DB
+        trả 409 CONCURRENCY_CONFLICT.
       security:
         - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          description: ETag/phiên bản kỳ vọng của món ăn (ví dụ `"3"`, `W/"3"` hoặc `3`). Bắt buộc nếu không truyền `expectedVersion`.
+          schema:
+            type: string
       requestBody:
         $ref: '#/components/requestBodies/FoodBody'
       responses:
@@ -251,6 +289,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
         '500':
           $ref: '#/components/responses/InternalServerError'
     delete:
@@ -259,14 +299,28 @@ paths:
       summary: Ngừng bán món ăn
       description: >-
         Chỉ ADMIN. Soft delete bằng trạng thái INACTIVE, giữ bản ghi và các tham chiếu.
-        Gọi lại với món đã INACTIVE vẫn trả 204, không có body. ID không tồn tại
-        (kể cả ≤ 0) trả 404 FOOD_NOT_FOUND. Chỉ trả 400 VALIDATION_ERROR khi id
-        không chuyển được sang int64 (không phải số nguyên hoặc vượt miền int64).
+        Gọi lại với món đã INACTIVE vẫn trả 204, không có body, kèm header ETag của
+        phiên bản sau thao tác. Hỗ trợ header If-Match tùy chọn để chặn xóa theo
+        trạng thái cũ (lệch version trả 409 CONCURRENCY_CONFLICT; sai định dạng
+        trả 400 VALIDATION_ERROR). ID không tồn tại (kể cả <= 0) trả 404 FOOD_NOT_FOUND.
       security:
         - bearerAuth: []
+      parameters:
+        - name: If-Match
+          in: header
+          required: false
+          description: ETag/phiên bản kỳ vọng tùy chọn trước khi ngừng bán món ăn.
+          schema:
+            type: string
       responses:
         '204':
           description: Món đã chuyển sang INACTIVE; response không có body.
+          headers:
+            ETag:
+              description: Phiên bản lạc quan hiện tại của món ăn ở dạng quoted version (ví dụ `"1"`).
+              schema:
+                type: string
+                example: '"1"'
         '400':
           $ref: '#/components/responses/BadRequest'
         '409':
@@ -410,16 +464,19 @@ paths:
       description: >-
         Chỉ CUSTOMER. Kiểm tra quy tắc orderType trước khi đọc giỏ; sai trả 400
         VALIDATION_ERROR. Sau đó chưa có giỏ hoặc giỏ rỗng trả 400 EMPTY_CART.
-        Trong một transaction: đọc giỏ theo thứ tự dòng, kiểm tra ACTIVE và tồn
-        kho từng món, trừ kho, lưu đơn PENDING với snapshot tên/giá hiện tại từ
-        server, rồi dọn giỏ (giữ ID giỏ). Bất kỳ lỗi nào đều rollback toàn bộ.
-        Món không tồn tại trả 404 FOOD_NOT_FOUND, INACTIVE trả 409 FOOD_UNAVAILABLE,
-        thiếu kho trả 409 INSUFFICIENT_STOCK. Không có phí giao hàng/thuế trong tổng.
-        paymentMethod chỉ ghi nhận phương thức, không thực hiện thanh toán.
-        Chưa có idempotency key: gửi lại sau khi giỏ đã dọn trả EMPTY_CART.
-        Phase 1 không khóa hàng; checkout đồng thời có thể bán vượt kho hoặc tạo
-        đơn trùng từ cùng giỏ. Deadlock/hết thời gian chờ khóa trả 409 CONCURRENT_UPDATE;
-        server không tự retry.
+        Trong một transaction: khóa tuần tự theo tài khoản khách hàng (users lock anchor),
+        đọc giỏ theo thứ tự dòng, trừ kho nguyên tử theo thứ tự foodId tăng dần để tránh
+        deadlock AB-BA trong khi vẫn giữ thứ tự món trong Order.items, lưu đơn PENDING với
+        snapshot tên/giá hiện tại từ server, rồi dọn giỏ (giữ ID giỏ). Bất kỳ lỗi nào đều
+        rollback toàn bộ. Món không tồn tại trả 404 FOOD_NOT_FOUND, INACTIVE trả 409
+        FOOD_UNAVAILABLE, thiếu kho trả 409 INSUFFICIENT_STOCK. Không có phí giao hàng/thuế
+        trong tổng. paymentMethod chỉ ghi nhận phương thức, không thực hiện thanh toán.
+        Hai yêu cầu đồng thời trên cùng giỏ được tuần tự hóa: chỉ 1 đơn được tạo (201),
+        yêu cầu sau nhận 400 EMPTY_CART. API Phase 2 chưa hỗ trợ header Idempotency-Key
+        (ADR-004): khi client gửi lại sau timeout mạng, phản hồi 400 EMPTY_CART chỉ ngăn
+        trùng đơn khi giỏ hàng vẫn đang trống và KHÔNG phải idempotent replay — client phải
+        gọi GET /api/orders để đối soát trước khi thêm món mới hoặc đặt lại. Deadlock hoặc
+        hết thời gian chờ khóa trả 409 CONCURRENT_UPDATE; server không tự retry.
       security:
         - bearerAuth: []
       requestBody:
@@ -549,10 +606,11 @@ paths:
       description: >-
         Chỉ CUSTOMER. Đơn không tồn tại trả 404 ORDER_NOT_FOUND; đơn của người
         khác trả 403 FORBIDDEN. Chỉ PENDING được chuyển sang CANCELLED; các trạng
-        thái khác, kể cả đã CANCELLED, trả 409 INVALID_ORDER_TRANSITION. Hoàn kho
-        từng dòng (kể cả món INACTIVE), ghi cancelledAt/updatedAt trong cùng
-        transaction; giữ bản ghi đơn và snapshot món. Trả 200 với đơn sau hủy.
-        Phase 1 chưa chống hai yêu cầu hủy đồng thời hoàn kho hai lần.
+        thái khác, kể cả đã CANCELLED, trả 409 INVALID_ORDER_TRANSITION. Chuyển
+        trạng thái có điều kiện nguyên tử (status + version) đảm bảo hoàn kho từng
+        dòng (theo thứ tự foodId tăng dần, kể cả món INACTIVE) chỉ xảy ra đúng một
+        lần, ghi cancelledAt/updatedAt trong cùng transaction; giữ bản ghi đơn và
+        snapshot món. Trả 200 với đơn sau hủy.
       security:
         - bearerAuth: []
       responses:
@@ -618,8 +676,9 @@ paths:
         409 INVALID_ORDER_TRANSITION; đơn không tồn tại trả 404 ORDER_NOT_FOUND.
         Chuyển CONFIRMED ghi confirmedBy/confirmedAt như route confirm; mọi lần
         chuyển cập nhật updatedAt, COMPLETED ghi completedAt, CANCELLED ghi
-        cancelledAt và hoàn kho trong cùng transaction. Không hủy được SHIPPING.
-        Phase 1 chưa chống hoàn kho hai lần khi hủy đồng thời.
+        cancelledAt (giữ nguyên confirmedBy/confirmedAt nếu đã xác nhận trước đó)
+        và hoàn kho đúng một lần theo chuyển trạng thái nguyên tử trong cùng
+        transaction. Không hủy được SHIPPING.
       security:
         - bearerAuth: []
       requestBody:
@@ -736,6 +795,12 @@ components:
               $ref: '#/components/schemas/Food'
     Food:
       description: Thông tin món ăn.
+      headers:
+        ETag:
+          description: Phiên bản lạc quan hiện tại của món ăn ở dạng quoted version (ví dụ `"0"`).
+          schema:
+            type: string
+            example: '"0"'
       content:
         application/json:
           schema:
@@ -805,8 +870,9 @@ components:
     NotFound:
       description: >-
         FOOD_NOT_FOUND, CATEGORY_NOT_FOUND, CART_ITEM_NOT_FOUND hoặc ORDER_NOT_FOUND
-        tùy thao tác. Food GET coi INACTIVE là FOOD_NOT_FOUND; thêm giỏ/checkout
-        coi INACTIVE là 409 FOOD_UNAVAILABLE. Dòng giỏ của khách khác trả
+        tùy thao tác. GET /api/foods/{id} trả FOOD_NOT_FOUND cho món INACTIVE với
+        khách công khai/CUSTOMER/EMPLOYEE, nhưng cho phép ADMIN đọc kèm ETag; thêm giỏ
+        hoặc checkout coi INACTIVE là 409 FOOD_UNAVAILABLE. Dòng giỏ của khách khác trả
         CART_ITEM_NOT_FOUND; đơn của khách khác trả 403 FORBIDDEN.
       content:
         application/json:
@@ -816,9 +882,25 @@ components:
       description: >-
         ACCOUNT_CONFLICT (đăng ký), FOOD_NAME_CONFLICT (tạo/sửa món),
         FOOD_UNAVAILABLE (thêm giỏ/checkout), INSUFFICIENT_STOCK (checkout),
-        INVALID_ORDER_TRANSITION (xử lý đơn), CONFLICT (ràng buộc DB, gồm UNIQUE/FK/CHECK),
-        CONCURRENT_UPDATE (deadlock/hết thời gian chờ khóa; transaction rollback,
+        INVALID_ORDER_TRANSITION (xử lý đơn), CONCURRENCY_CONFLICT (sai expectedVersion/If-Match
+        hoặc xung đột @Version), CONFLICT (ràng buộc DB, gồm UNIQUE/FK/CHECK 3819),
+        CONCURRENT_UPDATE (deadlock 1213/lock wait timeout 1205; transaction rollback,
         có thể gửi lại; server không tự retry).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE, kích thước request body Auth vượt giới hạn cho phép.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    PreconditionRequired:
+      description: VERSION_PRECONDITION_REQUIRED, thiếu expectedVersion hoặc If-Match khi cập nhật món ăn.
       content:
         application/json:
           schema:
@@ -830,7 +912,7 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
     TooManyRequests:
-      description: Vượt giới hạn đăng nhập theo email hoặc IP.
+      description: Vượt giới hạn đăng nhập theo email/IP (LOGIN_RATE_LIMITED) hoặc đăng ký theo IP (REGISTER_RATE_LIMITED).
       headers:
         Retry-After:
           description: Số giây cần chờ trước khi thử lại.
@@ -999,6 +1081,12 @@ components:
           enum: [ACTIVE, INACTIVE, null]
           nullable: true
           description: Null hoặc bỏ qua thì tạo mặc định ACTIVE, cập nhật giữ nguyên.
+        expectedVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          nullable: true
+          description: Phiên bản kỳ vọng khi cập nhật. Bắt buộc (hoặc thay bằng header If-Match) với mọi request PUT /api/foods/{id}.
     Food:
       type: object
       required: [id, categoryId, name, price, stockQuantity, status]
@@ -1023,6 +1111,11 @@ components:
           type: integer
         status:
           $ref: '#/components/schemas/FoodStatus'
+        version:
+          type: integer
+          format: int64
+          nullable: true
+          description: Phiên bản lạc quan của bản ghi món ăn.
     FoodStatus:
       type: string
       enum: [ACTIVE, INACTIVE]

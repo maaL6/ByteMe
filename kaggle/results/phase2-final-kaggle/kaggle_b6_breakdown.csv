@@ -1,0 +1,7 @@
+Run,Phase,Correctness_Status,Inventory_Conserved,Orders_Count_Matched,Neg_Stock_Count,Total_Orders_DB,Expected_Total_Orders,Initial_Total_14_18,Remaining_Total_14_18,Sold_Total_14_18,Delta_Units_14_18,Oversold_Units_14_18,Cart_Add_200,Cart_Add_409_Conflict,Cart_Add_409_Concurrent_Update,Cart_Add_HTTP_5xx,Checkout_Success_201,Checkout_Success_RPS,Checkout_409_Total,Checkout_409_Insufficient_Stock,Checkout_409_Food_Unavailable,Checkout_409_Concurrent_Update,Checkout_409_Conflict,Checkout_409_Other,Checkout_400_Empty_Cart,Checkout_HTTP_5xx,Valid_Business_Rejections,Concurrency_Rejections_409,System_Errors_Total,InnoDB_Row_Lock_Waits,InnoDB_Row_Lock_Time_ms,InnoDB_Deadlocks,Log_MySQL_1213,Log_Unhandled_500
+1,phase1,FAIL,False,True,0,183,183,275,88,200,13,13,2886,4,0,2,175,4.319494,2690,2684,0,6,0,0,2,25,2686,10,27,526,7988,6,6,27
+1,phase2,PASS,True,True,0,152,152,275,109,166,0,0,1950,0,0,0,144,3.548546,1786,1786,0,0,0,0,20,0,1806,0,0,3035,110519,0,0,0
+2,phase1,FAIL,False,True,0,147,147,275,110,176,11,11,2880,5,0,1,139,3.423392,2725,2705,0,20,0,0,1,21,2706,25,22,612,9428,20,20,22
+2,phase2,PASS,True,True,0,158,158,275,122,153,0,0,2132,0,0,0,150,3.701876,1981,1981,0,0,0,0,1,0,1982,0,0,3130,93078,0,0,0
+3,phase1,FAIL,False,True,0,174,174,275,102,192,19,19,2912,6,0,5,166,4.086657,2732,2719,0,13,0,0,6,19,2725,19,24,390,4818,13,13,24
+3,phase2,PASS,True,True,0,168,168,275,112,163,0,0,2269,0,0,0,160,3.93914,2108,2108,0,0,0,0,1,0,2109,0,0,3316,80119,0,0,0

@@ -1,0 +1,114 @@
+{
+  "timestamp_utc": "2026-12-09T12:50:57.653653+00:00",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "os_release": [
+    "PRETTY_NAME=\"Ubuntu 24.04.5 LTS\"",
+    "NAME=\"Ubuntu\"",
+    "VERSION_ID=\"24.04\"",
+    "VERSION=\"24.04.5 LTS (Noble Numbat)\"",
+    "VERSION_CODENAME=noble",
+    "ID=ubuntu",
+    "ID_LIKE=debian",
+    "HOME_URL=\"https://www.ubuntu.com/\"",
+    "SUPPORT_URL=\"https://help.ubuntu.com/\"",
+    "BUG_REPORT_URL=\"https://bugs.launchpad.net/ubuntu/\"",
+    "PRIVACY_POLICY_URL=\"https://www.ubuntu.com/legal/terms-and-policies/privacy-policy\"",
+    "UBUNTU_CODENAME=noble",
+    "LOGO=ubuntu-logo"
+  ],
+  "cpu_count": 4,
+  "lscpu_summary": [
+    "CPU(s):                                  4",
+    "Model name:                              Intel(R) Xeon(R) CPU @ 2.20GHz",
+    "Thread(s) per core:                      2",
+    "Core(s) per socket:                      2",
+    "NUMA node0 CPU(s):                       0-3"
+  ],
+  "memory": {
+    "MemTotal": "32869284 kB",
+    "MemAvailable": "31193460 kB"
+  },
+  "java_version": [
+    "openjdk version \"21.0.13.1\" 2026-11-17",
+    "OpenJDK Runtime Environment (build 21.0.13.1+2-1-24.04.1-Ubuntu)",
+    "OpenJDK 64-Bit Server VM (build 21.0.13.1+2-1-24.04.1-Ubuntu, mixed mode, sharing)"
+  ],
+  "mysql_version": "mysql  Ver 8.0.46-0ubuntu0.24.04.6 for Linux on x86_64 ((Ubuntu))",
+  "mysql_config": {
+    "server_version": "8.0.46-0ubuntu0.24.04.6",
+    "transaction_isolation": "REPEATABLE-READ",
+    "innodb_lock_wait_timeout_sec": 50,
+    "innodb_deadlock_detect": "1",
+    "max_connections": 151,
+    "innodb_metrics_monitors": {
+      "lock_deadlocks": {
+        "count": 0,
+        "status": "enabled"
+      },
+      "lock_timeouts": {
+        "count": 0,
+        "status": "enabled"
+      }
+    },
+    "mysql_version_note": "Ubuntu 24.04 apt repository provides MySQL 8.0.x rather than Docker MySQL 8.4."
+  },
+  "k6_version": "k6 v0.56.0 (commit/50afb99947, go1.23.4, linux/amd64)",
+  "python_packages": {
+    "python": "3.13.18",
+    "pandas": "2.3.3",
+    "matplotlib": "3.10.0"
+  },
+  "runtime_config": {
+    "jvm_opts": [
+      "-Xms2g",
+      "-Xmx6g"
+    ],
+    "hikari_max_pool_size": 50,
+    "tomcat_threads_max": 200,
+    "open_in_view": false,
+    "bcrypt_cost": 10,
+    "auth_login_email_limit": 1000000,
+    "auth_login_ip_limit": 1000000,
+    "auth_login_window_seconds": 900,
+    "num_paired_runs": 3
+  },
+  "dataset_build_info": {
+    "build_timestamp_utc": "2026-12-09T11:21:37.798281+00:00",
+    "phase1_ref": "p1-frozen-for-phase2",
+    "phase1_commit": "510f6415b6af535ceec77213f0b0c7d5082123f7",
+    "phase2_branch": "TungBeng",
+    "phase2_head_commit": "c4835df59213033563e07b35dcda6be2079eb783",
+    "phase2_app_source_commit": "69a1a55d4156cb500edc9e1a32269398bd598516",
+    "phase2_app_source_dirty": false,
+    "benchmark_scripts_dirty": [
+      "M kaggle/script/benchmarks/b4_cart.js",
+      " M kaggle/script/benchmarks/b6_checkout.js"
+    ],
+    "build_java_version": [
+      "java version \"21.0.10\" 2026-01-20 LTS",
+      "Java(TM) SE Runtime Environment (build 21.0.10+8-LTS-217)",
+      "Java HotSpot(TM) 64-Bit Server VM (build 21.0.10+8-LTS-217, mixed mode, sharing)"
+    ],
+    "sha256": {
+      "application-phase1.jar": "187f7af47fb56ee6d3ad3136ebc46eac232d53b26a8010b1149fbfa30a5c2224",
+      "application-phase2.jar": "e375c0d98626c7450ed48d7e8ba050114f074d050e8c5d10d95168cb7bb4fc13"
+    }
+  },
+  "artifact_sha256": {
+    "application-phase1.jar": "187f7af47fb56ee6d3ad3136ebc46eac232d53b26a8010b1149fbfa30a5c2224",
+    "application-phase2.jar": "e375c0d98626c7450ed48d7e8ba050114f074d050e8c5d10d95168cb7bb4fc13",
+    "benchmarks/b0_historical.js": "5d2ea0ae192032f3c3890376e2e23e95bd777b7ef7a66fdc958ed2f3a7ceee15",
+    "benchmarks/b1_menu_read.js": "331a7629ef56e4acf928ae5b2499ceccf6216323400419d79fd50813eff6d98b",
+    "benchmarks/b2_search_read.js": "76621d2e23f5077b197ce0b62a7761293044baca181e7bad1362ceca48c85cd6",
+    "benchmarks/b3_auth.js": "0d06d77e4a81ffda627201f03c50d7f176670d608bc41a8398ca5c2d94f03f1f",
+    "benchmarks/b4_cart.js": "ecd9b5a7fd26e35299c74b8114fe5d94e87ca535a651677db1149a834489ce13",
+    "benchmarks/b5_order_list.js": "53c4c94ff75f88d22fdb8e1157ce3dfa2bde883957078d8483e5a73a4c65bcfc",
+    "benchmarks/b6_checkout.js": "b9e1da6062daf96f0c1ee56470aff1467ef37e306a1a670277d9c4ab647841a1",
+    "benchmarks/b7_mixed.js": "28e80274ef4280daf7fdb01a0e24d0398b0b6d735706b9a9856493412b14559b",
+    "benchmarks/common.js": "6d55e405cd80f4cdaababad62438c0abeb089cb07c56df376ff9513f7531c249",
+    "dataset_build_info.json": "5ae86616863e6f3327a7d39fa3a06b543bf6e009096a86042ac5d4063550e3fc",
+    "reset-db.sql": "3a109d882a78ced385264b9d82f7911b96e38bfb1d75f7cce92928d0a48dfd8e",
+    "schema.sql": "287a0b47c078386182ff1ccc691c7ab2d908e30fb0c578531d9e56f4ee7aa870",
+    "seed.sql": "d8bc88c402e841484200a287309d039c073b0eb4db4fd170d7520ff148a2621e"
+  }
+}

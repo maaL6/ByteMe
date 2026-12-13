@@ -1,0 +1,3197 @@
+{
+  "num_runs": 3,
+  "runs": [
+    {
+      "run": 1,
+      "phase1": {
+        "run": 1,
+        "label": "phase1",
+        "jar": "application-phase1.jar",
+        "benchmarks": [
+          {
+            "id": "B0",
+            "k6_exit_code": 99,
+            "duration_sec": 183.485,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<500",
+              "http_req_duration: p(99)<1200"
+            ],
+            "total_reqs": 15529,
+            "rps": 84.7521927739097,
+            "avg_ms": 2621.952119259718,
+            "min_ms": 7.525456,
+            "p50_ms": 1330.754029,
+            "p90_ms": 8901.505556400001,
+            "p95_ms": 10413.848463399994,
+            "p99_ms": 11795.93966756,
+            "max_ms": 14841.586789,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 15528,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B1",
+            "k6_exit_code": 99,
+            "duration_sec": 80.32,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<100",
+              "http_req_duration: p(99)<300"
+            ],
+            "total_reqs": 86556,
+            "rps": 1081.659026096284,
+            "avg_ms": 61.594588139793636,
+            "min_ms": 1.545297,
+            "p50_ms": 42.597750000000005,
+            "p90_ms": 133.7853265,
+            "p95_ms": 179.22230125000002,
+            "p99_ms": 306.0149671999998,
+            "max_ms": 844.36271,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 173112,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B2",
+            "k6_exit_code": 0,
+            "duration_sec": 60.202,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001",
+              "http_req_duration: p(95)<150",
+              "http_req_duration: p(99)<400"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 72043,
+            "rps": 1200.261563249677,
+            "avg_ms": 24.212207917243923,
+            "min_ms": 1.690018,
+            "p50_ms": 13.807486,
+            "p90_ms": 64.84199380000003,
+            "p95_ms": 83.08837319999998,
+            "p99_ms": 110.64977966000005,
+            "max_ms": 180.485646,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 144086,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B3",
+            "k6_exit_code": 0,
+            "duration_sec": 60.233,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 1100,
+            "rps": 18.291894296141805,
+            "avg_ms": 343.4259601863636,
+            "min_ms": 129.970217,
+            "p50_ms": 283.5816245,
+            "p90_ms": 663.9000431000001,
+            "p95_ms": 710.9911358,
+            "p99_ms": 781.2264475799999,
+            "max_ms": 848.93825,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 2200,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B4",
+            "k6_exit_code": 0,
+            "duration_sec": 60.547,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600",
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 29457,
+            "rps": 487.56162105321175,
+            "avg_ms": 42.32522863743753,
+            "min_ms": 3.408752,
+            "p50_ms": 38.462941,
+            "p90_ms": 82.8954606,
+            "p95_ms": 99.0997838,
+            "p99_ms": 131.89472875999994,
+            "max_ms": 259.341008,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 29454,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 58925,
+              "Innodb_row_lock_waits": 2588
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b4_correctness": {
+              "correctness_status": "FAIL",
+              "initial_total_cart_qty": 9,
+              "actual_total_cart_qty": 11835,
+              "expected_total_cart_qty": 14772,
+              "lost_cart_updates": 2937,
+              "total_cart_item_rows": 51,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0,
+              "cart_get_200": 14691,
+              "cart_get_error": 0,
+              "cart_add_200": 14763,
+              "cart_add_409_total": 0,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0
+            },
+            "correctness_status": "FAIL"
+          },
+          {
+            "id": "B5",
+            "k6_exit_code": 0,
+            "duration_sec": 60.415,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 29366,
+            "rps": 487.07787776734926,
+            "avg_ms": 38.19120713195508,
+            "min_ms": 4.025318,
+            "p50_ms": 23.9585205,
+            "p90_ms": 94.8076085,
+            "p95_ms": 116.253684,
+            "p99_ms": 153.21555939999988,
+            "max_ms": 284.048732,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 58728,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B6",
+            "k6_exit_code": 0,
+            "duration_sec": 40.514,
+            "threshold_status": "NO_PERF_THRESHOLD",
+            "passed_thresholds": [],
+            "failed_thresholds": [],
+            "total_reqs": 5787,
+            "rps": 143.21044719138246,
+            "avg_ms": 16.660591495766397,
+            "min_ms": 3.047432,
+            "p50_ms": 15.581736,
+            "p90_ms": 32.462068800000004,
+            "p95_ms": 36.7880191,
+            "p99_ms": 47.84372398000002,
+            "max_ms": 168.224423,
+            "fail_rate_pct": 47.05374114394332,
+            "checks_passed": 11510,
+            "checks_failed": 58,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 7988,
+              "Innodb_row_lock_waits": 526
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 6,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 6,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 4,
+              "optimistic_lock_failure": 27,
+              "stale_object_state": 27,
+              "unhandled_500_lines": 27,
+              "global_errors_lock_warn": 6,
+              "global_errors_integrity_warn": 4,
+              "global_errors_concurrency_warn": 0
+            },
+            "b6_details": {
+              "cart_add_200": 2886,
+              "cart_add_409_conflict": 4,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 2,
+              "cart_add_other_error": 0,
+              "checkout_success": 175,
+              "checkout_success_rps": 4.319494,
+              "checkout_conflicts_409": 2690,
+              "checkout_409_insufficient_stock": 2684,
+              "checkout_409_food_unavailable": 0,
+              "checkout_409_concurrent_update": 6,
+              "checkout_409_concurrency_conflict": 0,
+              "checkout_409_conflict": 0,
+              "checkout_409_other": 0,
+              "checkout_400_empty_cart": 2,
+              "checkout_400_other": 0,
+              "checkout_http_5xx": 25,
+              "checkout_other_error": 0,
+              "valid_business_rejections": 2686,
+              "concurrency_rejections_409": 10,
+              "system_errors_total": 27,
+              "innodb_status_delta": {
+                "Innodb_row_lock_time": 7988,
+                "Innodb_row_lock_waits": 526
+              },
+              "innodb_metrics_delta": {
+                "lock_deadlocks": 6,
+                "lock_timeouts": 0
+              }
+            },
+            "b6_conservation": {
+              "correctness_status": "FAIL",
+              "neg_stock_count": 0,
+              "total_orders": 183,
+              "expected_total_orders": 183,
+              "orders_count_matched": true,
+              "inventory_conserved": false,
+              "all_14_18_matched": false,
+              "initial_total_14_18": 275,
+              "remaining_total_14_18": 88,
+              "sold_total_14_18": 200,
+              "delta_units_14_18": 13,
+              "oversold_units_14_18": 13,
+              "foods_14_to_18": {
+                "14": {
+                  "remaining": 39,
+                  "sold_new_orders": 45,
+                  "total": 84,
+                  "expected": 80,
+                  "delta": 4,
+                  "matched": false
+                },
+                "15": {
+                  "remaining": 0,
+                  "sold_new_orders": 34,
+                  "total": 34,
+                  "expected": 30,
+                  "delta": 4,
+                  "matched": false
+                },
+                "16": {
+                  "remaining": 11,
+                  "sold_new_orders": 34,
+                  "total": 45,
+                  "expected": 45,
+                  "delta": 0,
+                  "matched": true
+                },
+                "17": {
+                  "remaining": 31,
+                  "sold_new_orders": 42,
+                  "total": 73,
+                  "expected": 70,
+                  "delta": 3,
+                  "matched": false
+                },
+                "18": {
+                  "remaining": 7,
+                  "sold_new_orders": 45,
+                  "total": 52,
+                  "expected": 50,
+                  "delta": 2,
+                  "matched": false
+                }
+              },
+              "other_foods_mismatched": {}
+            },
+            "correctness_status": "FAIL"
+          },
+          {
+            "id": "B7",
+            "k6_exit_code": 99,
+            "duration_sec": 90.593,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<1000",
+              "http_req_failed: rate<0.02"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<2500"
+            ],
+            "total_reqs": 30439,
+            "rps": 336.5777762207239,
+            "avg_ms": 214.7626279663257,
+            "min_ms": 1.865684,
+            "p50_ms": 85.30902,
+            "p90_ms": 311.03343520000016,
+            "p95_ms": 578.5228044999997,
+            "p99_ms": 3528.0773291399905,
+            "max_ms": 6511.833876,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 30436,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 5376,
+              "Innodb_row_lock_waits": 116
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b7_correctness": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0
+            },
+            "correctness_status": "PASS"
+          }
+        ],
+        "n_plus_one": {
+          "warm_requests": 20,
+          "orders_returned": 5,
+          "net_com_select_per_req": 7.0,
+          "net_questions_per_req": 12.0
+        },
+        "b5_pagination_audit": {
+          "passed": true,
+          "checks": {
+            "emp_total_elements_eq_5": true,
+            "emp_disjoint_pages": true,
+            "emp_created_at_desc": true,
+            "cust_ownership_only_4": true,
+            "items_populated": true
+          },
+          "emp_page0_ids": [
+            1008,
+            1001
+          ],
+          "emp_page1_ids": [
+            1002,
+            1003
+          ]
+        },
+        "explain_plans": {
+          "foods_active_category": [
+            {
+              "table": "f",
+              "type": "ref",
+              "possible_keys": "fk_foods_category",
+              "key": "fk_foods_category",
+              "rows": "4",
+              "Extra": "Using where"
+            }
+          ],
+          "orders_user_statuses": [
+            {
+              "table": "o",
+              "type": "ref",
+              "possible_keys": "fk_orders_user",
+              "key": "fk_orders_user",
+              "rows": "3",
+              "Extra": "Using where; Using filesort"
+            }
+          ],
+          "orders_status_type": [
+            {
+              "table": "o",
+              "type": "ALL",
+              "possible_keys": "NULL",
+              "key": "NULL",
+              "rows": "8",
+              "Extra": "Using where; Using filesort"
+            }
+          ]
+        }
+      },
+      "phase2": {
+        "run": 1,
+        "label": "phase2",
+        "jar": "application-phase2.jar",
+        "benchmarks": [
+          {
+            "id": "B0",
+            "k6_exit_code": 99,
+            "duration_sec": 183.371,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<500",
+              "http_req_duration: p(99)<1200"
+            ],
+            "total_reqs": 15505,
+            "rps": 84.67968888565362,
+            "avg_ms": 2633.898458423729,
+            "min_ms": 6.654464,
+            "p50_ms": 1319.779524,
+            "p90_ms": 8849.895887800001,
+            "p95_ms": 10481.126033,
+            "p99_ms": 11791.377020959997,
+            "max_ms": 12581.616525,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 15504,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B1",
+            "k6_exit_code": 99,
+            "duration_sec": 80.249,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<100",
+              "http_req_duration: p(99)<300"
+            ],
+            "total_reqs": 81052,
+            "rps": 1012.8991132713828,
+            "avg_ms": 65.97494158672134,
+            "min_ms": 1.683082,
+            "p50_ms": 45.525304,
+            "p90_ms": 144.1286546000001,
+            "p95_ms": 199.23454774999993,
+            "p99_ms": 344.7965114900025,
+            "max_ms": 1104.13785,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 162104,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B2",
+            "k6_exit_code": 0,
+            "duration_sec": 60.198,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(99)<400",
+              "http_req_duration: p(95)<150",
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 69949,
+            "rps": 1165.5958134572522,
+            "avg_ms": 26.554185909605643,
+            "min_ms": 1.603144,
+            "p50_ms": 14.613557,
+            "p90_ms": 70.14236940000002,
+            "p95_ms": 90.92987319999992,
+            "p99_ms": 127.13684168000009,
+            "max_ms": 198.306867,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 139898,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B3",
+            "k6_exit_code": 0,
+            "duration_sec": 60.126,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 1113,
+            "rps": 18.541336621341067,
+            "avg_ms": 338.91653405031457,
+            "min_ms": 129.954343,
+            "p50_ms": 270.569696,
+            "p90_ms": 658.633384,
+            "p95_ms": 719.4437891999999,
+            "p99_ms": 801.78822464,
+            "max_ms": 919.53422,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 2226,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B4",
+            "k6_exit_code": 99,
+            "duration_sec": 60.557,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "total_reqs": 11883,
+            "rps": 196.65929509883975,
+            "avg_ms": 184.8274839453836,
+            "min_ms": 3.689712,
+            "p50_ms": 102.721528,
+            "p90_ms": 520.9488924000001,
+            "p95_ms": 579.6271459999999,
+            "p99_ms": 672.0860076800001,
+            "max_ms": 986.557589,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 11880,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 1598855,
+              "Innodb_row_lock_waits": 5592
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b4_correctness": {
+              "correctness_status": "PASS",
+              "initial_total_cart_qty": 9,
+              "actual_total_cart_qty": 5887,
+              "expected_total_cart_qty": 5887,
+              "lost_cart_updates": 0,
+              "total_cart_item_rows": 51,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0,
+              "cart_get_200": 6002,
+              "cart_get_error": 0,
+              "cart_add_200": 5878,
+              "cart_add_409_total": 0,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B5",
+            "k6_exit_code": 0,
+            "duration_sec": 60.406,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 31063,
+            "rps": 515.3191092373469,
+            "avg_ms": 33.260937786852466,
+            "min_ms": 3.833402,
+            "p50_ms": 20.527361,
+            "p90_ms": 84.55801239999998,
+            "p95_ms": 103.94225009999998,
+            "p99_ms": 130.37817546000002,
+            "max_ms": 187.416535,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 62122,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B6",
+            "k6_exit_code": 0,
+            "duration_sec": 40.58,
+            "threshold_status": "NO_PERF_THRESHOLD",
+            "passed_thresholds": [],
+            "failed_thresholds": [],
+            "total_reqs": 3903,
+            "rps": 96.4276561456664,
+            "avg_ms": 49.18832349039209,
+            "min_ms": 4.784735,
+            "p50_ms": 41.906365,
+            "p90_ms": 91.4516262,
+            "p95_ms": 108.7330701999999,
+            "p99_ms": 143.68623362000002,
+            "max_ms": 207.070515,
+            "fail_rate_pct": 46.272098385857035,
+            "checks_passed": 7800,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 110519,
+              "Innodb_row_lock_waits": 3035
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b6_details": {
+              "cart_add_200": 1950,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0,
+              "checkout_success": 144,
+              "checkout_success_rps": 3.548546,
+              "checkout_conflicts_409": 1786,
+              "checkout_409_insufficient_stock": 1786,
+              "checkout_409_food_unavailable": 0,
+              "checkout_409_concurrent_update": 0,
+              "checkout_409_concurrency_conflict": 0,
+              "checkout_409_conflict": 0,
+              "checkout_409_other": 0,
+              "checkout_400_empty_cart": 20,
+              "checkout_400_other": 0,
+              "checkout_http_5xx": 0,
+              "checkout_other_error": 0,
+              "valid_business_rejections": 1806,
+              "concurrency_rejections_409": 0,
+              "system_errors_total": 0,
+              "innodb_status_delta": {
+                "Innodb_row_lock_time": 110519,
+                "Innodb_row_lock_waits": 3035
+              },
+              "innodb_metrics_delta": {
+                "lock_deadlocks": 0,
+                "lock_timeouts": 0
+              }
+            },
+            "b6_conservation": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "total_orders": 152,
+              "expected_total_orders": 152,
+              "orders_count_matched": true,
+              "inventory_conserved": true,
+              "all_14_18_matched": true,
+              "initial_total_14_18": 275,
+              "remaining_total_14_18": 109,
+              "sold_total_14_18": 166,
+              "delta_units_14_18": 0,
+              "oversold_units_14_18": 0,
+              "foods_14_to_18": {
+                "14": {
+                  "remaining": 49,
+                  "sold_new_orders": 31,
+                  "total": 80,
+                  "expected": 80,
+                  "delta": 0,
+                  "matched": true
+                },
+                "15": {
+                  "remaining": 0,
+                  "sold_new_orders": 30,
+                  "total": 30,
+                  "expected": 30,
+                  "delta": 0,
+                  "matched": true
+                },
+                "16": {
+                  "remaining": 8,
+                  "sold_new_orders": 37,
+                  "total": 45,
+                  "expected": 45,
+                  "delta": 0,
+                  "matched": true
+                },
+                "17": {
+                  "remaining": 40,
+                  "sold_new_orders": 30,
+                  "total": 70,
+                  "expected": 70,
+                  "delta": 0,
+                  "matched": true
+                },
+                "18": {
+                  "remaining": 12,
+                  "sold_new_orders": 38,
+                  "total": 50,
+                  "expected": 50,
+                  "delta": 0,
+                  "matched": true
+                }
+              },
+              "other_foods_mismatched": {}
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B7",
+            "k6_exit_code": 99,
+            "duration_sec": 90.593,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<1000",
+              "http_req_failed: rate<0.02"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<2500"
+            ],
+            "total_reqs": 29925,
+            "rps": 330.9147410165527,
+            "avg_ms": 220.23910140598156,
+            "min_ms": 1.839944,
+            "p50_ms": 87.043011,
+            "p90_ms": 340.1142792000006,
+            "p95_ms": 773.238375,
+            "p99_ms": 3202.4290417599987,
+            "max_ms": 5718.099899,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 29922,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 312003,
+              "Innodb_row_lock_waits": 875
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b7_correctness": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0
+            },
+            "correctness_status": "PASS"
+          }
+        ],
+        "flyway_history": [
+          "1\t1\tBASELINE\t1",
+          "2\t2\tSQL\t1"
+        ],
+        "n_plus_one": {
+          "warm_requests": 20,
+          "orders_returned": 5,
+          "net_com_select_per_req": 3.0,
+          "net_questions_per_req": 8.0
+        },
+        "b5_pagination_audit": {
+          "passed": true,
+          "checks": {
+            "emp_total_elements_eq_5": true,
+            "emp_disjoint_pages": true,
+            "emp_created_at_desc": true,
+            "cust_ownership_only_4": true,
+            "items_populated": true
+          },
+          "emp_page0_ids": [
+            1008,
+            1001
+          ],
+          "emp_page1_ids": [
+            1002,
+            1003
+          ]
+        },
+        "explain_plans": {
+          "foods_active_category": [
+            {
+              "table": "f",
+              "type": "ref",
+              "possible_keys": "fk_foods_category,idx_foods_status_cat_id",
+              "key": "fk_foods_category",
+              "rows": "4",
+              "Extra": "Using where"
+            }
+          ],
+          "orders_user_statuses": [
+            {
+              "table": "o",
+              "type": "range",
+              "possible_keys": "idx_orders_user_status_created,idx_orders_status_type_created",
+              "key": "idx_orders_user_status_created",
+              "rows": "6",
+              "Extra": "Using where; Using index; Using filesort"
+            }
+          ],
+          "orders_status_type": [
+            {
+              "table": "o",
+              "type": "range",
+              "possible_keys": "idx_orders_status_type_created",
+              "key": "idx_orders_status_type_created",
+              "rows": "4",
+              "Extra": "Using where; Using index; Using filesort"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run": 2,
+      "phase1": {
+        "run": 2,
+        "label": "phase1",
+        "jar": "application-phase1.jar",
+        "benchmarks": [
+          {
+            "id": "B0",
+            "k6_exit_code": 99,
+            "duration_sec": 183.051,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<500",
+              "http_req_duration: p(99)<1200"
+            ],
+            "total_reqs": 15633,
+            "rps": 85.52290784187555,
+            "avg_ms": 2605.486726482761,
+            "min_ms": 7.348093,
+            "p50_ms": 1254.359091,
+            "p90_ms": 8837.872060400001,
+            "p95_ms": 10440.570776599998,
+            "p99_ms": 11843.03652664,
+            "max_ms": 13465.379941,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 15632,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B1",
+            "k6_exit_code": 99,
+            "duration_sec": 80.346,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<100",
+              "http_req_duration: p(99)<300"
+            ],
+            "total_reqs": 89368,
+            "rps": 1116.8213837494222,
+            "avg_ms": 57.61232223478229,
+            "min_ms": 1.501075,
+            "p50_ms": 38.4958605,
+            "p90_ms": 125.81286820000001,
+            "p95_ms": 167.41591744999997,
+            "p99_ms": 305.1510030400003,
+            "max_ms": 948.824724,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 178736,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B2",
+            "k6_exit_code": 0,
+            "duration_sec": 60.206,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<150",
+              "http_req_duration: p(99)<400",
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 72566,
+            "rps": 1209.1985558657125,
+            "avg_ms": 23.964684547198676,
+            "min_ms": 1.698306,
+            "p50_ms": 13.616316999999999,
+            "p90_ms": 63.5487725,
+            "p95_ms": 81.98457450000001,
+            "p99_ms": 112.50320690000001,
+            "max_ms": 187.750244,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 145132,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B3",
+            "k6_exit_code": 0,
+            "duration_sec": 60.161,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 1112,
+            "rps": 18.514455529145835,
+            "avg_ms": 339.1870267329133,
+            "min_ms": 129.648822,
+            "p50_ms": 275.567787,
+            "p90_ms": 651.6425389,
+            "p95_ms": 710.4641855,
+            "p99_ms": 767.83300345,
+            "max_ms": 818.582409,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 2224,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B4",
+            "k6_exit_code": 0,
+            "duration_sec": 60.59,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600",
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 29629,
+            "rps": 490.0625596946632,
+            "avg_ms": 41.8856978457257,
+            "min_ms": 3.541537,
+            "p50_ms": 37.580548,
+            "p90_ms": 82.1135826,
+            "p95_ms": 98.403966,
+            "p99_ms": 132.55623152000024,
+            "max_ms": 277.34644,
+            "fail_rate_pct": 0.0033750717202740556,
+            "checks_passed": 29625,
+            "checks_failed": 1,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 63184,
+              "Innodb_row_lock_waits": 2713
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 1,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 1,
+              "global_errors_concurrency_warn": 0
+            },
+            "b4_correctness": {
+              "correctness_status": "FAIL",
+              "initial_total_cart_qty": 9,
+              "actual_total_cart_qty": 11757,
+              "expected_total_cart_qty": 14822,
+              "lost_cart_updates": 3065,
+              "total_cart_item_rows": 51,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0,
+              "cart_get_200": 14812,
+              "cart_get_error": 0,
+              "cart_add_200": 14813,
+              "cart_add_409_total": 1,
+              "cart_add_409_conflict": 1,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0
+            },
+            "correctness_status": "FAIL"
+          },
+          {
+            "id": "B5",
+            "k6_exit_code": 0,
+            "duration_sec": 60.406,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 29843,
+            "rps": 495.03719145993733,
+            "avg_ms": 36.637012418457026,
+            "min_ms": 3.943119,
+            "p50_ms": 23.320508,
+            "p90_ms": 91.3601812,
+            "p95_ms": 112.59152249999998,
+            "p99_ms": 144.8952014399999,
+            "max_ms": 190.068424,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 59682,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B6",
+            "k6_exit_code": 0,
+            "duration_sec": 40.603,
+            "threshold_status": "NO_PERF_THRESHOLD",
+            "passed_thresholds": [],
+            "failed_thresholds": [],
+            "total_reqs": 5775,
+            "rps": 142.6305045766225,
+            "avg_ms": 16.74552998458874,
+            "min_ms": 3.18822,
+            "p50_ms": 15.479758,
+            "p90_ms": 33.5386794,
+            "p95_ms": 38.0375434,
+            "p99_ms": 49.86394728000003,
+            "max_ms": 133.375334,
+            "fail_rate_pct": 47.67099567099567,
+            "checks_passed": 11495,
+            "checks_failed": 49,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 9428,
+              "Innodb_row_lock_waits": 612
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 20,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 20,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 5,
+              "optimistic_lock_failure": 22,
+              "stale_object_state": 22,
+              "unhandled_500_lines": 22,
+              "global_errors_lock_warn": 20,
+              "global_errors_integrity_warn": 5,
+              "global_errors_concurrency_warn": 0
+            },
+            "b6_details": {
+              "cart_add_200": 2880,
+              "cart_add_409_conflict": 5,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 1,
+              "cart_add_other_error": 0,
+              "checkout_success": 139,
+              "checkout_success_rps": 3.423392,
+              "checkout_conflicts_409": 2725,
+              "checkout_409_insufficient_stock": 2705,
+              "checkout_409_food_unavailable": 0,
+              "checkout_409_concurrent_update": 20,
+              "checkout_409_concurrency_conflict": 0,
+              "checkout_409_conflict": 0,
+              "checkout_409_other": 0,
+              "checkout_400_empty_cart": 1,
+              "checkout_400_other": 0,
+              "checkout_http_5xx": 21,
+              "checkout_other_error": 0,
+              "valid_business_rejections": 2706,
+              "concurrency_rejections_409": 25,
+              "system_errors_total": 22,
+              "innodb_status_delta": {
+                "Innodb_row_lock_time": 9428,
+                "Innodb_row_lock_waits": 612
+              },
+              "innodb_metrics_delta": {
+                "lock_deadlocks": 20,
+                "lock_timeouts": 0
+              }
+            },
+            "b6_conservation": {
+              "correctness_status": "FAIL",
+              "neg_stock_count": 0,
+              "total_orders": 147,
+              "expected_total_orders": 147,
+              "orders_count_matched": true,
+              "inventory_conserved": false,
+              "all_14_18_matched": false,
+              "initial_total_14_18": 275,
+              "remaining_total_14_18": 110,
+              "sold_total_14_18": 176,
+              "delta_units_14_18": 11,
+              "oversold_units_14_18": 11,
+              "foods_14_to_18": {
+                "14": {
+                  "remaining": 49,
+                  "sold_new_orders": 34,
+                  "total": 83,
+                  "expected": 80,
+                  "delta": 3,
+                  "matched": false
+                },
+                "15": {
+                  "remaining": 0,
+                  "sold_new_orders": 32,
+                  "total": 32,
+                  "expected": 30,
+                  "delta": 2,
+                  "matched": false
+                },
+                "16": {
+                  "remaining": 8,
+                  "sold_new_orders": 40,
+                  "total": 48,
+                  "expected": 45,
+                  "delta": 3,
+                  "matched": false
+                },
+                "17": {
+                  "remaining": 35,
+                  "sold_new_orders": 36,
+                  "total": 71,
+                  "expected": 70,
+                  "delta": 1,
+                  "matched": false
+                },
+                "18": {
+                  "remaining": 18,
+                  "sold_new_orders": 34,
+                  "total": 52,
+                  "expected": 50,
+                  "delta": 2,
+                  "matched": false
+                }
+              },
+              "other_foods_mismatched": {}
+            },
+            "correctness_status": "FAIL"
+          },
+          {
+            "id": "B7",
+            "k6_exit_code": 99,
+            "duration_sec": 90.561,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<1000",
+              "http_req_failed: rate<0.02"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<2500"
+            ],
+            "total_reqs": 30315,
+            "rps": 335.3129493666896,
+            "avg_ms": 215.78197632162414,
+            "min_ms": 1.777518,
+            "p50_ms": 85.151794,
+            "p90_ms": 305.3563888000004,
+            "p95_ms": 676.5445263999985,
+            "p99_ms": 3340.8385443400007,
+            "max_ms": 6154.602824,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 30312,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 4700,
+              "Innodb_row_lock_waits": 99
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b7_correctness": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0
+            },
+            "correctness_status": "PASS"
+          }
+        ],
+        "n_plus_one": {
+          "warm_requests": 20,
+          "orders_returned": 5,
+          "net_com_select_per_req": 7.0,
+          "net_questions_per_req": 12.0
+        },
+        "b5_pagination_audit": {
+          "passed": true,
+          "checks": {
+            "emp_total_elements_eq_5": true,
+            "emp_disjoint_pages": true,
+            "emp_created_at_desc": true,
+            "cust_ownership_only_4": true,
+            "items_populated": true
+          },
+          "emp_page0_ids": [
+            1008,
+            1001
+          ],
+          "emp_page1_ids": [
+            1002,
+            1003
+          ]
+        },
+        "explain_plans": {
+          "foods_active_category": [
+            {
+              "table": "f",
+              "type": "ref",
+              "possible_keys": "fk_foods_category",
+              "key": "fk_foods_category",
+              "rows": "4",
+              "Extra": "Using where"
+            }
+          ],
+          "orders_user_statuses": [
+            {
+              "table": "o",
+              "type": "ref",
+              "possible_keys": "fk_orders_user",
+              "key": "fk_orders_user",
+              "rows": "3",
+              "Extra": "Using where; Using filesort"
+            }
+          ],
+          "orders_status_type": [
+            {
+              "table": "o",
+              "type": "ALL",
+              "possible_keys": "NULL",
+              "key": "NULL",
+              "rows": "8",
+              "Extra": "Using where; Using filesort"
+            }
+          ]
+        }
+      },
+      "phase2": {
+        "run": 2,
+        "label": "phase2",
+        "jar": "application-phase2.jar",
+        "benchmarks": [
+          {
+            "id": "B0",
+            "k6_exit_code": 99,
+            "duration_sec": 184.406,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<500",
+              "http_req_duration: p(99)<1200"
+            ],
+            "total_reqs": 15061,
+            "rps": 81.8014647813503,
+            "avg_ms": 2734.4244336572006,
+            "min_ms": 10.468401,
+            "p50_ms": 1490.404108,
+            "p90_ms": 8964.581413,
+            "p95_ms": 10574.747227,
+            "p99_ms": 12042.126687,
+            "max_ms": 14145.992809,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 15060,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B1",
+            "k6_exit_code": 99,
+            "duration_sec": 80.347,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<100",
+              "http_req_duration: p(99)<300"
+            ],
+            "total_reqs": 72503,
+            "rps": 905.6922420723032,
+            "avg_ms": 78.63797328133887,
+            "min_ms": 2.043554,
+            "p50_ms": 57.102821,
+            "p90_ms": 164.93404260000003,
+            "p95_ms": 217.99307259999952,
+            "p99_ms": 406.1502532399997,
+            "max_ms": 921.053967,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 145006,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B2",
+            "k6_exit_code": 0,
+            "duration_sec": 60.218,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<150",
+              "http_req_duration: p(99)<400",
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 64283,
+            "rps": 1070.7954407231266,
+            "avg_ms": 32.48279483734414,
+            "min_ms": 1.986734,
+            "p50_ms": 18.427944,
+            "p90_ms": 86.6043764,
+            "p95_ms": 106.53998179999998,
+            "p99_ms": 142.06233170000002,
+            "max_ms": 240.201782,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 128566,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B3",
+            "k6_exit_code": 0,
+            "duration_sec": 60.232,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 1112,
+            "rps": 18.494120749066816,
+            "avg_ms": 339.33330721942434,
+            "min_ms": 130.416026,
+            "p50_ms": 270.220194,
+            "p90_ms": 663.8976874,
+            "p95_ms": 719.978148,
+            "p99_ms": 789.1702519300002,
+            "max_ms": 829.670217,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 2224,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B4",
+            "k6_exit_code": 99,
+            "duration_sec": 60.581,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<300"
+            ],
+            "total_reqs": 13467,
+            "rps": 222.8412728770908,
+            "avg_ms": 156.9996533997919,
+            "min_ms": 3.775941,
+            "p50_ms": 85.360574,
+            "p90_ms": 440.84237759999996,
+            "p95_ms": 504.2934432999999,
+            "p99_ms": 595.2069872200001,
+            "max_ms": 890.527501,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 13464,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 1529320,
+              "Innodb_row_lock_waits": 6371
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b4_correctness": {
+              "correctness_status": "PASS",
+              "initial_total_cart_qty": 9,
+              "actual_total_cart_qty": 6696,
+              "expected_total_cart_qty": 6696,
+              "lost_cart_updates": 0,
+              "total_cart_item_rows": 51,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0,
+              "cart_get_200": 6777,
+              "cart_get_error": 0,
+              "cart_add_200": 6687,
+              "cart_add_409_total": 0,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B5",
+            "k6_exit_code": 0,
+            "duration_sec": 60.432,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600",
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 28614,
+            "rps": 474.60333115264785,
+            "avg_ms": 39.90286750027952,
+            "min_ms": 4.284262,
+            "p50_ms": 25.770578,
+            "p90_ms": 96.501833,
+            "p95_ms": 118.93511354999998,
+            "p99_ms": 155.20024718,
+            "max_ms": 229.996791,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 57224,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B6",
+            "k6_exit_code": 0,
+            "duration_sec": 40.52,
+            "threshold_status": "NO_PERF_THRESHOLD",
+            "passed_thresholds": [],
+            "failed_thresholds": [],
+            "total_reqs": 4267,
+            "rps": 105.58354887323219,
+            "avg_ms": 40.58582538364199,
+            "min_ms": 5.430145,
+            "p50_ms": 34.273821,
+            "p90_ms": 74.10331620000001,
+            "p95_ms": 89.41422579999998,
+            "p99_ms": 119.52879866000009,
+            "max_ms": 225.480749,
+            "fail_rate_pct": 46.4494961331146,
+            "checks_passed": 8528,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 93078,
+              "Innodb_row_lock_waits": 3130
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b6_details": {
+              "cart_add_200": 2132,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0,
+              "checkout_success": 150,
+              "checkout_success_rps": 3.701876,
+              "checkout_conflicts_409": 1981,
+              "checkout_409_insufficient_stock": 1981,
+              "checkout_409_food_unavailable": 0,
+              "checkout_409_concurrent_update": 0,
+              "checkout_409_concurrency_conflict": 0,
+              "checkout_409_conflict": 0,
+              "checkout_409_other": 0,
+              "checkout_400_empty_cart": 1,
+              "checkout_400_other": 0,
+              "checkout_http_5xx": 0,
+              "checkout_other_error": 0,
+              "valid_business_rejections": 1982,
+              "concurrency_rejections_409": 0,
+              "system_errors_total": 0,
+              "innodb_status_delta": {
+                "Innodb_row_lock_time": 93078,
+                "Innodb_row_lock_waits": 3130
+              },
+              "innodb_metrics_delta": {
+                "lock_deadlocks": 0,
+                "lock_timeouts": 0
+              }
+            },
+            "b6_conservation": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "total_orders": 158,
+              "expected_total_orders": 158,
+              "orders_count_matched": true,
+              "inventory_conserved": true,
+              "all_14_18_matched": true,
+              "initial_total_14_18": 275,
+              "remaining_total_14_18": 122,
+              "sold_total_14_18": 153,
+              "delta_units_14_18": 0,
+              "oversold_units_14_18": 0,
+              "foods_14_to_18": {
+                "14": {
+                  "remaining": 47,
+                  "sold_new_orders": 33,
+                  "total": 80,
+                  "expected": 80,
+                  "delta": 0,
+                  "matched": true
+                },
+                "15": {
+                  "remaining": 0,
+                  "sold_new_orders": 30,
+                  "total": 30,
+                  "expected": 30,
+                  "delta": 0,
+                  "matched": true
+                },
+                "16": {
+                  "remaining": 17,
+                  "sold_new_orders": 28,
+                  "total": 45,
+                  "expected": 45,
+                  "delta": 0,
+                  "matched": true
+                },
+                "17": {
+                  "remaining": 42,
+                  "sold_new_orders": 28,
+                  "total": 70,
+                  "expected": 70,
+                  "delta": 0,
+                  "matched": true
+                },
+                "18": {
+                  "remaining": 16,
+                  "sold_new_orders": 34,
+                  "total": 50,
+                  "expected": 50,
+                  "delta": 0,
+                  "matched": true
+                }
+              },
+              "other_foods_mismatched": {}
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B7",
+            "k6_exit_code": 99,
+            "duration_sec": 90.607,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<1000",
+              "http_req_failed: rate<0.02"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<2500"
+            ],
+            "total_reqs": 28718,
+            "rps": 317.5597088957249,
+            "avg_ms": 233.3811065548095,
+            "min_ms": 2.271139,
+            "p50_ms": 95.918376,
+            "p90_ms": 366.117534,
+            "p95_ms": 833.8904337499988,
+            "p99_ms": 3356.6731345899943,
+            "max_ms": 5785.848105,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 28715,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 361664,
+              "Innodb_row_lock_waits": 917
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b7_correctness": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0
+            },
+            "correctness_status": "PASS"
+          }
+        ],
+        "flyway_history": [
+          "1\t1\tBASELINE\t1",
+          "2\t2\tSQL\t1"
+        ],
+        "n_plus_one": {
+          "warm_requests": 20,
+          "orders_returned": 5,
+          "net_com_select_per_req": 3.0,
+          "net_questions_per_req": 8.0
+        },
+        "b5_pagination_audit": {
+          "passed": true,
+          "checks": {
+            "emp_total_elements_eq_5": true,
+            "emp_disjoint_pages": true,
+            "emp_created_at_desc": true,
+            "cust_ownership_only_4": true,
+            "items_populated": true
+          },
+          "emp_page0_ids": [
+            1008,
+            1001
+          ],
+          "emp_page1_ids": [
+            1002,
+            1003
+          ]
+        },
+        "explain_plans": {
+          "foods_active_category": [
+            {
+              "table": "f",
+              "type": "ref",
+              "possible_keys": "fk_foods_category,idx_foods_status_cat_id",
+              "key": "fk_foods_category",
+              "rows": "4",
+              "Extra": "Using where"
+            }
+          ],
+          "orders_user_statuses": [
+            {
+              "table": "o",
+              "type": "range",
+              "possible_keys": "idx_orders_user_status_created,idx_orders_status_type_created",
+              "key": "idx_orders_user_status_created",
+              "rows": "6",
+              "Extra": "Using where; Using index; Using filesort"
+            }
+          ],
+          "orders_status_type": [
+            {
+              "table": "o",
+              "type": "range",
+              "possible_keys": "idx_orders_status_type_created",
+              "key": "idx_orders_status_type_created",
+              "rows": "4",
+              "Extra": "Using where; Using index; Using filesort"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "run": 3,
+      "phase1": {
+        "run": 3,
+        "label": "phase1",
+        "jar": "application-phase1.jar",
+        "benchmarks": [
+          {
+            "id": "B0",
+            "k6_exit_code": 99,
+            "duration_sec": 183.901,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<500",
+              "http_req_duration: p(99)<1200"
+            ],
+            "total_reqs": 14841,
+            "rps": 80.82298230493552,
+            "avg_ms": 2758.6380460454766,
+            "min_ms": 6.870491,
+            "p50_ms": 1366.876722,
+            "p90_ms": 8864.097282,
+            "p95_ms": 10554.410876,
+            "p99_ms": 12581.394604400002,
+            "max_ms": 13847.76441,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 14840,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B1",
+            "k6_exit_code": 99,
+            "duration_sec": 80.252,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<100",
+              "http_req_duration: p(99)<300"
+            ],
+            "total_reqs": 78884,
+            "rps": 985.7343991547795,
+            "avg_ms": 68.82552327328861,
+            "min_ms": 1.691595,
+            "p50_ms": 51.162622,
+            "p90_ms": 142.42659659999998,
+            "p95_ms": 194.4978927499999,
+            "p99_ms": 329.02985029999974,
+            "max_ms": 954.952127,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 157768,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B2",
+            "k6_exit_code": 0,
+            "duration_sec": 60.212,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<150",
+              "http_req_duration: p(99)<400",
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 67666,
+            "rps": 1127.2215452581559,
+            "avg_ms": 28.590039251751204,
+            "min_ms": 1.839839,
+            "p50_ms": 15.4935645,
+            "p90_ms": 77.2545795,
+            "p95_ms": 97.32710424999999,
+            "p99_ms": 130.80577680000002,
+            "max_ms": 224.016354,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 135332,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B3",
+            "k6_exit_code": 0,
+            "duration_sec": 60.179,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 1091,
+            "rps": 18.161912119577806,
+            "avg_ms": 347.2537443620534,
+            "min_ms": 130.472606,
+            "p50_ms": 282.899642,
+            "p90_ms": 673.089389,
+            "p95_ms": 750.1055665,
+            "p99_ms": 799.823030599999,
+            "max_ms": 894.428552,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 2182,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B4",
+            "k6_exit_code": 0,
+            "duration_sec": 60.61,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 26762,
+            "rps": 442.55936593966584,
+            "avg_ms": 50.76185532157543,
+            "min_ms": 4.056807,
+            "p50_ms": 44.06413,
+            "p90_ms": 100.32989580000002,
+            "p95_ms": 118.97486829999994,
+            "p99_ms": 156.09095525999993,
+            "max_ms": 250.525924,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 26759,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 46315,
+              "Innodb_row_lock_waits": 2052
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b4_correctness": {
+              "correctness_status": "FAIL",
+              "initial_total_cart_qty": 9,
+              "actual_total_cart_qty": 10838,
+              "expected_total_cart_qty": 13310,
+              "lost_cart_updates": 2472,
+              "total_cart_item_rows": 51,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0,
+              "cart_get_200": 13458,
+              "cart_get_error": 0,
+              "cart_add_200": 13301,
+              "cart_add_409_total": 0,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0
+            },
+            "correctness_status": "FAIL"
+          },
+          {
+            "id": "B5",
+            "k6_exit_code": 0,
+            "duration_sec": 60.443,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 27026,
+            "rps": 448.123228112967,
+            "avg_ms": 44.912795162288276,
+            "min_ms": 4.136905,
+            "p50_ms": 30.1654555,
+            "p90_ms": 107.474248,
+            "p95_ms": 130.62401549999998,
+            "p99_ms": 173.440642,
+            "max_ms": 326.744371,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 54048,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B6",
+            "k6_exit_code": 0,
+            "duration_sec": 40.62,
+            "threshold_status": "NO_PERF_THRESHOLD",
+            "passed_thresholds": [],
+            "failed_thresholds": [],
+            "total_reqs": 5849,
+            "rps": 144.3793652155967,
+            "avg_ms": 15.902303416310488,
+            "min_ms": 3.612631,
+            "p50_ms": 16.483899,
+            "p90_ms": 29.273729,
+            "p95_ms": 33.5356642,
+            "p99_ms": 42.6882611199998,
+            "max_ms": 222.429503,
+            "fail_rate_pct": 47.32432894511883,
+            "checks_passed": 11638,
+            "checks_failed": 54,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 4818,
+              "Innodb_row_lock_waits": 390
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 13,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 13,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 6,
+              "optimistic_lock_failure": 24,
+              "stale_object_state": 24,
+              "unhandled_500_lines": 24,
+              "global_errors_lock_warn": 13,
+              "global_errors_integrity_warn": 6,
+              "global_errors_concurrency_warn": 0
+            },
+            "b6_details": {
+              "cart_add_200": 2912,
+              "cart_add_409_conflict": 6,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 5,
+              "cart_add_other_error": 0,
+              "checkout_success": 166,
+              "checkout_success_rps": 4.086657,
+              "checkout_conflicts_409": 2732,
+              "checkout_409_insufficient_stock": 2719,
+              "checkout_409_food_unavailable": 0,
+              "checkout_409_concurrent_update": 13,
+              "checkout_409_concurrency_conflict": 0,
+              "checkout_409_conflict": 0,
+              "checkout_409_other": 0,
+              "checkout_400_empty_cart": 6,
+              "checkout_400_other": 0,
+              "checkout_http_5xx": 19,
+              "checkout_other_error": 0,
+              "valid_business_rejections": 2725,
+              "concurrency_rejections_409": 19,
+              "system_errors_total": 24,
+              "innodb_status_delta": {
+                "Innodb_row_lock_time": 4818,
+                "Innodb_row_lock_waits": 390
+              },
+              "innodb_metrics_delta": {
+                "lock_deadlocks": 13,
+                "lock_timeouts": 0
+              }
+            },
+            "b6_conservation": {
+              "correctness_status": "FAIL",
+              "neg_stock_count": 0,
+              "total_orders": 174,
+              "expected_total_orders": 174,
+              "orders_count_matched": true,
+              "inventory_conserved": false,
+              "all_14_18_matched": false,
+              "initial_total_14_18": 275,
+              "remaining_total_14_18": 102,
+              "sold_total_14_18": 192,
+              "delta_units_14_18": 19,
+              "oversold_units_14_18": 19,
+              "foods_14_to_18": {
+                "14": {
+                  "remaining": 43,
+                  "sold_new_orders": 40,
+                  "total": 83,
+                  "expected": 80,
+                  "delta": 3,
+                  "matched": false
+                },
+                "15": {
+                  "remaining": 0,
+                  "sold_new_orders": 35,
+                  "total": 35,
+                  "expected": 30,
+                  "delta": 5,
+                  "matched": false
+                },
+                "16": {
+                  "remaining": 7,
+                  "sold_new_orders": 40,
+                  "total": 47,
+                  "expected": 45,
+                  "delta": 2,
+                  "matched": false
+                },
+                "17": {
+                  "remaining": 36,
+                  "sold_new_orders": 38,
+                  "total": 74,
+                  "expected": 70,
+                  "delta": 4,
+                  "matched": false
+                },
+                "18": {
+                  "remaining": 16,
+                  "sold_new_orders": 39,
+                  "total": 55,
+                  "expected": 50,
+                  "delta": 5,
+                  "matched": false
+                }
+              },
+              "other_foods_mismatched": {}
+            },
+            "correctness_status": "FAIL"
+          },
+          {
+            "id": "B7",
+            "k6_exit_code": 99,
+            "duration_sec": 90.6,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.02",
+              "http_req_duration: p(95)<1000"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<2500"
+            ],
+            "total_reqs": 29113,
+            "rps": 321.9211689993,
+            "avg_ms": 223.22131988808982,
+            "min_ms": 2.173195,
+            "p50_ms": 92.762563,
+            "p90_ms": 316.1379911999999,
+            "p95_ms": 599.7013341999996,
+            "p99_ms": 3453.4997468400006,
+            "max_ms": 6593.861754,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 29110,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 4334,
+              "Innodb_row_lock_waits": 86
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b7_correctness": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0
+            },
+            "correctness_status": "PASS"
+          }
+        ],
+        "n_plus_one": {
+          "warm_requests": 20,
+          "orders_returned": 5,
+          "net_com_select_per_req": 7.0,
+          "net_questions_per_req": 12.0
+        },
+        "b5_pagination_audit": {
+          "passed": true,
+          "checks": {
+            "emp_total_elements_eq_5": true,
+            "emp_disjoint_pages": true,
+            "emp_created_at_desc": true,
+            "cust_ownership_only_4": true,
+            "items_populated": true
+          },
+          "emp_page0_ids": [
+            1008,
+            1001
+          ],
+          "emp_page1_ids": [
+            1002,
+            1003
+          ]
+        },
+        "explain_plans": {
+          "foods_active_category": [
+            {
+              "table": "f",
+              "type": "ref",
+              "possible_keys": "fk_foods_category",
+              "key": "fk_foods_category",
+              "rows": "4",
+              "Extra": "Using where"
+            }
+          ],
+          "orders_user_statuses": [
+            {
+              "table": "o",
+              "type": "ref",
+              "possible_keys": "fk_orders_user",
+              "key": "fk_orders_user",
+              "rows": "3",
+              "Extra": "Using where; Using filesort"
+            }
+          ],
+          "orders_status_type": [
+            {
+              "table": "o",
+              "type": "ALL",
+              "possible_keys": "NULL",
+              "key": "NULL",
+              "rows": "8",
+              "Extra": "Using where; Using filesort"
+            }
+          ]
+        }
+      },
+      "phase2": {
+        "run": 3,
+        "label": "phase2",
+        "jar": "application-phase2.jar",
+        "benchmarks": [
+          {
+            "id": "B0",
+            "k6_exit_code": 99,
+            "duration_sec": 183.8,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<1200",
+              "http_req_duration: p(95)<500"
+            ],
+            "total_reqs": 15313,
+            "rps": 83.44412239652678,
+            "avg_ms": 2674.1218971065136,
+            "min_ms": 8.669001,
+            "p50_ms": 1353.775814,
+            "p90_ms": 8803.992833800006,
+            "p95_ms": 10646.9549288,
+            "p99_ms": 12167.086095839997,
+            "max_ms": 13456.611263,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 15312,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B1",
+            "k6_exit_code": 99,
+            "duration_sec": 80.414,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<100",
+              "http_req_duration: p(99)<300"
+            ],
+            "total_reqs": 71086,
+            "rps": 887.9899558871725,
+            "avg_ms": 82.19303867301542,
+            "min_ms": 2.024855,
+            "p50_ms": 61.3346645,
+            "p90_ms": 164.10155500000002,
+            "p95_ms": 227.3631005,
+            "p99_ms": 449.52382649999885,
+            "max_ms": 1025.017527,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 142172,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B2",
+            "k6_exit_code": 0,
+            "duration_sec": 60.201,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.001",
+              "http_req_duration: p(95)<150",
+              "http_req_duration: p(99)<400"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 65450,
+            "rps": 1090.319385886354,
+            "avg_ms": 31.08499067685238,
+            "min_ms": 2.037627,
+            "p50_ms": 17.2812035,
+            "p90_ms": 83.4972644,
+            "p95_ms": 103.22294749999993,
+            "p99_ms": 137.97262422,
+            "max_ms": 301.274044,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 130900,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B3",
+            "k6_exit_code": 0,
+            "duration_sec": 60.275,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 1109,
+            "rps": 18.429790365792226,
+            "avg_ms": 340.8613479089268,
+            "min_ms": 130.507871,
+            "p50_ms": 278.808643,
+            "p90_ms": 653.4040802000001,
+            "p95_ms": 727.0994135999999,
+            "p99_ms": 768.5042349600002,
+            "max_ms": 792.225049,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 2218,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B4",
+            "k6_exit_code": 99,
+            "duration_sec": 60.582,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(95)<300"
+            ],
+            "total_reqs": 14436,
+            "rps": 238.8250792529726,
+            "avg_ms": 142.81971944167321,
+            "min_ms": 3.688437,
+            "p50_ms": 69.121768,
+            "p90_ms": 409.307675,
+            "p95_ms": 470.8805685,
+            "p99_ms": 556.4274698499999,
+            "max_ms": 768.949656,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 14433,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 1499548,
+              "Innodb_row_lock_waits": 6790
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b4_correctness": {
+              "correctness_status": "PASS",
+              "initial_total_cart_qty": 9,
+              "actual_total_cart_qty": 7189,
+              "expected_total_cart_qty": 7189,
+              "lost_cart_updates": 0,
+              "total_cart_item_rows": 51,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0,
+              "cart_get_200": 7253,
+              "cart_get_error": 0,
+              "cart_add_200": 7180,
+              "cart_add_409_total": 0,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B5",
+            "k6_exit_code": 0,
+            "duration_sec": 60.41,
+            "threshold_status": "PASS",
+            "passed_thresholds": [
+              "http_req_failed: rate<0.01",
+              "http_req_duration: p(95)<300",
+              "http_req_duration: p(99)<600"
+            ],
+            "failed_thresholds": [],
+            "total_reqs": 29330,
+            "rps": 486.5488954709641,
+            "avg_ms": 37.99581326198413,
+            "min_ms": 4.064643,
+            "p50_ms": 24.467795000000002,
+            "p90_ms": 93.89989120000001,
+            "p95_ms": 116.10839614999999,
+            "p99_ms": 146.37379136999996,
+            "max_ms": 220.492799,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 58656,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 0,
+              "Innodb_row_lock_waits": 0
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B6",
+            "k6_exit_code": 0,
+            "duration_sec": 40.618,
+            "threshold_status": "NO_PERF_THRESHOLD",
+            "passed_thresholds": [],
+            "failed_thresholds": [],
+            "total_reqs": 4541,
+            "rps": 112.09431645546726,
+            "avg_ms": 35.14042059876678,
+            "min_ms": 5.341872,
+            "p50_ms": 30.951674,
+            "p90_ms": 60.422901,
+            "p95_ms": 71.771708,
+            "p99_ms": 103.04883860000021,
+            "max_ms": 224.703341,
+            "fail_rate_pct": 46.44351464435147,
+            "checks_passed": 9076,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 80119,
+              "Innodb_row_lock_waits": 3316
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b6_details": {
+              "cart_add_200": 2269,
+              "cart_add_409_conflict": 0,
+              "cart_add_409_concurrent_update": 0,
+              "cart_add_409_concurrency_conflict": 0,
+              "cart_add_409_other": 0,
+              "cart_add_http_5xx": 0,
+              "cart_add_other_error": 0,
+              "checkout_success": 160,
+              "checkout_success_rps": 3.93914,
+              "checkout_conflicts_409": 2108,
+              "checkout_409_insufficient_stock": 2108,
+              "checkout_409_food_unavailable": 0,
+              "checkout_409_concurrent_update": 0,
+              "checkout_409_concurrency_conflict": 0,
+              "checkout_409_conflict": 0,
+              "checkout_409_other": 0,
+              "checkout_400_empty_cart": 1,
+              "checkout_400_other": 0,
+              "checkout_http_5xx": 0,
+              "checkout_other_error": 0,
+              "valid_business_rejections": 2109,
+              "concurrency_rejections_409": 0,
+              "system_errors_total": 0,
+              "innodb_status_delta": {
+                "Innodb_row_lock_time": 80119,
+                "Innodb_row_lock_waits": 3316
+              },
+              "innodb_metrics_delta": {
+                "lock_deadlocks": 0,
+                "lock_timeouts": 0
+              }
+            },
+            "b6_conservation": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "total_orders": 168,
+              "expected_total_orders": 168,
+              "orders_count_matched": true,
+              "inventory_conserved": true,
+              "all_14_18_matched": true,
+              "initial_total_14_18": 275,
+              "remaining_total_14_18": 112,
+              "sold_total_14_18": 163,
+              "delta_units_14_18": 0,
+              "oversold_units_14_18": 0,
+              "foods_14_to_18": {
+                "14": {
+                  "remaining": 40,
+                  "sold_new_orders": 40,
+                  "total": 80,
+                  "expected": 80,
+                  "delta": 0,
+                  "matched": true
+                },
+                "15": {
+                  "remaining": 0,
+                  "sold_new_orders": 30,
+                  "total": 30,
+                  "expected": 30,
+                  "delta": 0,
+                  "matched": true
+                },
+                "16": {
+                  "remaining": 8,
+                  "sold_new_orders": 37,
+                  "total": 45,
+                  "expected": 45,
+                  "delta": 0,
+                  "matched": true
+                },
+                "17": {
+                  "remaining": 44,
+                  "sold_new_orders": 26,
+                  "total": 70,
+                  "expected": 70,
+                  "delta": 0,
+                  "matched": true
+                },
+                "18": {
+                  "remaining": 20,
+                  "sold_new_orders": 30,
+                  "total": 50,
+                  "expected": 50,
+                  "delta": 0,
+                  "matched": true
+                }
+              },
+              "other_foods_mismatched": {}
+            },
+            "correctness_status": "PASS"
+          },
+          {
+            "id": "B7",
+            "k6_exit_code": 99,
+            "duration_sec": 90.608,
+            "threshold_status": "FAIL",
+            "passed_thresholds": [
+              "http_req_duration: p(95)<1000",
+              "http_req_failed: rate<0.02"
+            ],
+            "failed_thresholds": [
+              "http_req_duration: p(99)<2500"
+            ],
+            "total_reqs": 28239,
+            "rps": 312.22201481065537,
+            "avg_ms": 230.85984480176296,
+            "min_ms": 2.311885,
+            "p50_ms": 91.869958,
+            "p90_ms": 348.9473548,
+            "p95_ms": 880.7319677999998,
+            "p99_ms": 3300.9254692599993,
+            "max_ms": 5750.055776,
+            "fail_rate_pct": 0.0,
+            "checks_passed": 28236,
+            "checks_failed": 0,
+            "innodb_status_delta": {
+              "Innodb_row_lock_time": 203707,
+              "Innodb_row_lock_waits": 736
+            },
+            "innodb_metrics_delta": {
+              "lock_deadlocks": 0,
+              "lock_timeouts": 0
+            },
+            "log_counts": {
+              "mysql_1213_deadlock": 0,
+              "mysql_1205_lock_timeout": 0,
+              "mysql_1062_duplicate_key": 0,
+              "optimistic_lock_failure": 0,
+              "stale_object_state": 0,
+              "unhandled_500_lines": 0,
+              "global_errors_lock_warn": 0,
+              "global_errors_integrity_warn": 0,
+              "global_errors_concurrency_warn": 0
+            },
+            "b7_correctness": {
+              "correctness_status": "PASS",
+              "neg_stock_count": 0,
+              "duplicate_cart_item_pairs": 0,
+              "non_positive_cart_item_rows": 0
+            },
+            "correctness_status": "PASS"
+          }
+        ],
+        "flyway_history": [
+          "1\t1\tBASELINE\t1",
+          "2\t2\tSQL\t1"
+        ],
+        "n_plus_one": {
+          "warm_requests": 20,
+          "orders_returned": 5,
+          "net_com_select_per_req": 3.0,
+          "net_questions_per_req": 8.0
+        },
+        "b5_pagination_audit": {
+          "passed": true,
+          "checks": {
+            "emp_total_elements_eq_5": true,
+            "emp_disjoint_pages": true,
+            "emp_created_at_desc": true,
+            "cust_ownership_only_4": true,
+            "items_populated": true
+          },
+          "emp_page0_ids": [
+            1008,
+            1001
+          ],
+          "emp_page1_ids": [
+            1002,
+            1003
+          ]
+        },
+        "explain_plans": {
+          "foods_active_category": [
+            {
+              "table": "f",
+              "type": "ref",
+              "possible_keys": "fk_foods_category,idx_foods_status_cat_id",
+              "key": "fk_foods_category",
+              "rows": "4",
+              "Extra": "Using where"
+            }
+          ],
+          "orders_user_statuses": [
+            {
+              "table": "o",
+              "type": "range",
+              "possible_keys": "idx_orders_user_status_created,idx_orders_status_type_created",
+              "key": "idx_orders_user_status_created",
+              "rows": "6",
+              "Extra": "Using where; Using index; Using filesort"
+            }
+          ],
+          "orders_status_type": [
+            {
+              "table": "o",
+              "type": "range",
+              "possible_keys": "idx_orders_status_type_created",
+              "key": "idx_orders_status_type_created",
+              "rows": "4",
+              "Extra": "Using where; Using index; Using filesort"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

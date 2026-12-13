@@ -1,0 +1,22 @@
+
+     ✓ GET /api/orders status is 200
+     ✓ GET /api/orders returns page
+
+     checks.........................: 100.00% 57224 out of 57224
+     data_received..................: 84 MB   1.4 MB/s
+     data_sent......................: 19 MB   315 kB/s
+     http_req_blocked...............: avg=98.54µs  min=2.71µs  med=7.91µs  max=117.52ms p(90)=11.3µs   p(95)=15.47µs  p(99)=509.5µs 
+     http_req_connecting............: avg=65.47µs  min=0s      med=0s      max=117.44ms p(90)=0s       p(95)=0s       p(99)=196.53µs
+   ✓ http_req_duration..............: avg=39.9ms   min=4.28ms  med=25.77ms max=229.99ms p(90)=96.5ms   p(95)=118.93ms p(99)=155.2ms 
+       { expected_response:true }...: avg=39.9ms   min=4.28ms  med=25.77ms max=229.99ms p(90)=96.5ms   p(95)=118.93ms p(99)=155.2ms 
+   ✓ http_req_failed................: 0.00%   0 out of 28614
+     http_req_receiving.............: avg=1.29ms   min=22.46µs med=83.93µs max=110.56ms p(90)=1.11ms   p(95)=6.89ms   p(99)=29.25ms 
+     http_req_sending...............: avg=469.48µs min=8.02µs  med=24.04µs max=114.7ms  p(90)=109.34µs p(95)=251.86µs p(99)=15.53ms 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s      max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=38.14ms  min=4.17ms  med=24.76ms max=220.03ms p(90)=93.61ms  p(95)=115.21ms p(99)=151.54ms
+     http_reqs......................: 28614   474.603331/s
+     iteration_duration.............: avg=97.13ms  min=55.43ms med=81.85ms max=326ms    p(90)=159.66ms p(95)=182.93ms p(99)=225.97ms
+     iterations.....................: 28612   474.570158/s
+     vus............................: 4       min=2              max=99 
+     vus_max........................: 100     min=100            max=100
+

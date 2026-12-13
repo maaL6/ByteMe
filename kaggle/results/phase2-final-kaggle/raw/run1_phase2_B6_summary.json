@@ -1,0 +1,182 @@
+{
+  "metrics": {
+    "vus_max": {
+      "value": 20,
+      "min": 20,
+      "max": 20
+    },
+    "http_req_failed": {
+      "passes": 1806,
+      "fails": 2097,
+      "value": 0.46272098385857036
+    },
+    "http_req_sending": {
+      "min": 0.012362,
+      "med": 0.035909,
+      "max": 2.975326,
+      "p(90)": 0.055988,
+      "p(95)": 0.0710338,
+      "p(99)": 0.1375723,
+      "avg": 0.0415336451447604
+    },
+    "checkout_success": {
+      "count": 144,
+      "rate": 3.557669096842419
+    },
+    "http_req_connecting": {
+      "min": 0,
+      "med": 0,
+      "max": 1.255875,
+      "p(90)": 0,
+      "p(95)": 0,
+      "p(99)": 0.21382164,
+      "avg": 0.005366745067896488
+    },
+    "checkout_400_empty_cart": {
+      "count": 20,
+      "rate": 0.4941207078947804
+    },
+    "iterations": {
+      "count": 1950,
+      "rate": 48.176769019741094
+    },
+    "http_req_tls_handshaking": {
+      "p(99)": 0,
+      "avg": 0,
+      "min": 0,
+      "med": 0,
+      "max": 0,
+      "p(90)": 0,
+      "p(95)": 0
+    },
+    "http_req_waiting": {
+      "avg": 48.916712200102644,
+      "min": 4.550431,
+      "med": 41.604047,
+      "max": 206.09101,
+      "p(90)": 91.0917826,
+      "p(95)": 108.50069639999991,
+      "p(99)": 143.0684209
+    },
+    "cart_add_200": {
+      "count": 1950,
+      "rate": 48.176769019741094
+    },
+    "http_req_duration": {
+      "max": 207.070515,
+      "p(90)": 91.4516262,
+      "p(95)": 108.7330701999999,
+      "p(99)": 143.68623362000002,
+      "avg": 49.18832349039209,
+      "min": 4.784735,
+      "med": 41.906365
+    },
+    "iteration_duration": {
+      "p(90)": 253.54302030000002,
+      "p(95)": 274.13537335,
+      "p(99)": 319.42466819,
+      "avg": 199.5645822553845,
+      "min": 120.965133,
+      "med": 195.166723,
+      "max": 364.567806
+    },
+    "http_reqs": {
+      "count": 3903,
+      "rate": 96.4276561456664
+    },
+    "checkout_conflicts_409": {
+      "count": 1786,
+      "rate": 44.12497921500389
+    },
+    "checkout_409_insufficient_stock": {
+      "count": 1786,
+      "rate": 44.12497921500389
+    },
+    "http_req_blocked": {
+      "avg": 0.016679188829105778,
+      "min": 0.003449,
+      "med": 0.007962,
+      "max": 1.343507,
+      "p(90)": 0.010460800000000001,
+      "p(95)": 0.018943099999999935,
+      "p(99)": 0.31897670000000006
+    },
+    "checks": {
+      "passes": 7800,
+      "fails": 0,
+      "value": 1
+    },
+    "http_req_receiving": {
+      "avg": 0.23007764514476053,
+      "min": 0.028199,
+      "med": 0.197599,
+      "max": 3.334106,
+      "p(90)": 0.3696692000000001,
+      "p(95)": 0.5136382999999997,
+      "p(99)": 0.8460545
+    },
+    "data_received": {
+      "count": 3739234,
+      "rate": 92381.64755321157
+    },
+    "vus": {
+      "value": 3,
+      "min": 1,
+      "max": 19
+    },
+    "data_sent": {
+      "count": 2801300,
+      "rate": 69209.01695128242
+    },
+    "http_req_duration{expected_response:true}": {
+      "max": 207.070515,
+      "p(90)": 93.7853988,
+      "p(95)": 114.17009779999998,
+      "p(99)": 146.5031176399999,
+      "avg": 51.72265594706731,
+      "min": 14.481818,
+      "med": 43.39799
+    }
+  },
+  "setup_data": {
+    "tokens": [
+      "<REDACTED>"
+    ]
+  },
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": {},
+    "checks": {
+      "POST /api/cart/items status is 200": {
+        "fails": 0,
+        "name": "POST /api/cart/items status is 200",
+        "path": "::POST /api/cart/items status is 200",
+        "id": "5c8f9b1ed136aaeb3b6bbc4822750841",
+        "passes": 1950
+      },
+      "POST /api/cart/items zero HTTP 5xx": {
+        "name": "POST /api/cart/items zero HTTP 5xx",
+        "path": "::POST /api/cart/items zero HTTP 5xx",
+        "id": "7c8968d86f36aa91a1dd46377b178692",
+        "passes": 1950,
+        "fails": 0
+      },
+      "POST /api/orders status is 201/400/409": {
+        "fails": 0,
+        "name": "POST /api/orders status is 201/400/409",
+        "path": "::POST /api/orders status is 201/400/409",
+        "id": "73b846d2de4013b9b8a636945cc57dcb",
+        "passes": 1950
+      },
+      "POST /api/orders zero HTTP 5xx": {
+        "id": "d23572b65890f11bd0651f5a214fbd21",
+        "passes": 1950,
+        "fails": 0,
+        "name": "POST /api/orders zero HTTP 5xx",
+        "path": "::POST /api/orders zero HTTP 5xx"
+      }
+    }
+  }
+}

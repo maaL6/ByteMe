@@ -1,0 +1,27 @@
+
+     ✓ POST /api/cart/items status is 200
+     ✓ GET /api/cart status is 200
+
+     cart_add_200...................: 7180    118.783878/s
+     cart_get_200...................: 7253    119.99157/s
+     checks.........................: 100.00% 14433 out of 14433
+     data_received..................: 61 MB   1.0 MB/s
+     data_sent......................: 9.7 MB  161 kB/s
+     http_req_blocked...............: avg=18.41µs  min=3.21µs  med=9.23µs  max=3.6ms    p(90)=11.85µs  p(95)=21.95µs  p(99)=319.52µs
+     http_req_connecting............: avg=5.74µs   min=0s      med=0s      max=3.5ms    p(90)=0s       p(95)=0s       p(99)=207.47µs
+   ✗ http_req_duration..............: avg=142.81ms min=3.68ms  med=69.12ms max=768.94ms p(90)=409.3ms  p(95)=470.88ms p(99)=556.42ms
+       { expected_response:true }...: avg=142.81ms min=3.68ms  med=69.12ms max=768.94ms p(90)=409.3ms  p(95)=470.88ms p(99)=556.42ms
+   ✓ http_req_failed................: 0.00%   0 out of 14436
+     http_req_receiving.............: avg=275.6µs  min=31.88µs med=185.7µs max=17ms     p(90)=545.05µs p(95)=781.06µs p(99)=1.49ms  
+     http_req_sending...............: avg=43.58µs  min=10.5µs  med=33.7µs  max=6.93ms   p(90)=56.02µs  p(95)=73.25µs  p(99)=233.51µs
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s      max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=142.5ms  min=3.54ms  med=68.81ms max=768.73ms p(90)=408.9ms  p(95)=470.55ms p(99)=555.98ms
+     http_reqs......................: 14436   238.825079/s
+     iteration_duration.............: avg=193.75ms min=53.97ms med=120ms   max=819.32ms p(90)=460.27ms p(95)=521.76ms p(99)=607.61ms
+     iterations.....................: 14433   238.775448/s
+     vus............................: 5       min=2              max=98 
+     vus_max........................: 100     min=100            max=100
+
+
+--- STDERR ---
+time="2026-12-09T13:54:19Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

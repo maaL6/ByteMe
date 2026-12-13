@@ -1,0 +1,29 @@
+
+     ✓ POST /api/cart/items status is 200
+     ✓ POST /api/cart/items zero HTTP 5xx
+     ✓ POST /api/orders status is 201/400/409
+     ✓ POST /api/orders zero HTTP 5xx
+
+     cart_add_200......................: 2132    52.754658/s
+     checkout_400_empty_cart...........: 1       0.024744/s
+     checkout_409_insufficient_stock...: 1981    49.018282/s
+     checkout_conflicts_409............: 1981    49.018282/s
+     checkout_success..................: 150     3.711632/s
+     checks............................: 100.00% 8528 out of 8528
+     data_received.....................: 4.1 MB  102 kB/s
+     data_sent.........................: 3.1 MB  76 kB/s
+     http_req_blocked..................: avg=15.11µs  min=3.27µs   med=8.88µs   max=733.09µs p(90)=11.98µs  p(95)=18.62µs  p(99)=306.24µs
+     http_req_connecting...............: avg=3.64µs   min=0s       med=0s       max=597.04µs p(90)=0s       p(95)=0s       p(99)=210.81µs
+     http_req_duration.................: avg=40.58ms  min=5.43ms   med=34.27ms  max=225.48ms p(90)=74.1ms   p(95)=89.41ms  p(99)=119.52ms
+       { expected_response:true }......: avg=42.5ms   min=15.3ms   med=35.04ms  max=225.48ms p(90)=75.39ms  p(95)=90.63ms  p(99)=123.56ms
+     http_req_failed...................: 46.44%  1982 out of 4267
+     http_req_receiving................: avg=263.4µs  min=35.83µs  med=223.76µs max=5.83ms   p(90)=427.15µs p(95)=549.72µs p(99)=1.05ms  
+     http_req_sending..................: avg=45.99µs  min=11.8µs   med=39.93µs  max=2.05ms   p(90)=59.97µs  p(95)=75.09µs  p(99)=159.08µs
+     http_req_tls_handshaking..........: avg=0s       min=0s       med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting..................: avg=40.27ms  min=5.18ms   med=33.92ms  max=224.95ms p(90)=73.73ms  p(95)=89.2ms   p(99)=119.28ms
+     http_reqs.........................: 4267    105.583549/s
+     iteration_duration................: avg=182.46ms min=124.18ms med=176.67ms max=351.42ms p(90)=230.95ms p(95)=245.39ms p(99)=278.76ms
+     iterations........................: 2132    52.754658/s
+     vus...............................: 2       min=1            max=19
+     vus_max...........................: 20      min=20           max=20
+

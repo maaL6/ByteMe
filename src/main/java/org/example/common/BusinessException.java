@@ -1,7 +1,7 @@
 package org.example.common;
 
 public class BusinessException extends RuntimeException {
-    public enum Type { INVALID, FORBIDDEN, NOT_FOUND, CONFLICT }
+    public enum Type { INVALID, FORBIDDEN, NOT_FOUND, CONFLICT, PAYLOAD_TOO_LARGE, PRECONDITION_REQUIRED }
 
     private final Type type;
     private final String code;
@@ -26,6 +26,14 @@ public class BusinessException extends RuntimeException {
 
     public static BusinessException conflict(String code, String message) {
         return new BusinessException(Type.CONFLICT, code, message);
+    }
+
+    public static BusinessException preconditionRequired(String code, String message) {
+        return new BusinessException(Type.PRECONDITION_REQUIRED, code, message);
+    }
+
+    public static BusinessException payloadTooLarge(String code, String message) {
+        return new BusinessException(Type.PAYLOAD_TOO_LARGE, code, message);
     }
 
     public Type type() { return type; }

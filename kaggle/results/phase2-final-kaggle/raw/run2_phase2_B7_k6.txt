@@ -1,0 +1,29 @@
+
+     ✓ GET /api/foods/search status 200
+     ✓ GET /api/foods status 200
+     ✓ GET /api/orders status 200
+     ✓ POST /api/cart/items status 200
+     ✓ GET /api/cart status 200
+     ✓ POST /api/auth/token status 200
+
+     checks.........................: 100.00% 28715 out of 28715
+     data_received..................: 81 MB   891 kB/s
+     data_sent......................: 6.1 MB  68 kB/s
+     http_req_blocked...............: avg=530.98µs min=2.75µs  med=5.73µs   max=398ms    p(90)=11.17µs  p(95)=15.47µs  p(99)=2.02ms  
+     http_req_connecting............: avg=340.27µs min=0s      med=0s       max=314.42ms p(90)=0s       p(95)=0s       p(99)=533.99µs
+   ✗ http_req_duration..............: avg=233.38ms min=2.27ms  med=95.91ms  max=5.78s    p(90)=366.11ms p(95)=833.89ms p(99)=3.35s   
+       { expected_response:true }...: avg=233.38ms min=2.27ms  med=95.91ms  max=5.78s    p(90)=366.11ms p(95)=833.89ms p(99)=3.35s   
+   ✓ http_req_failed................: 0.00%   0 out of 28718
+     http_req_receiving.............: avg=2.97ms   min=20.97µs med=53.93µs  max=651.32ms p(90)=470.53µs p(95)=3ms      p(99)=83.14ms 
+     http_req_sending...............: avg=1.89ms   min=6.17µs  med=16.05µs  max=549.04ms p(90)=50.76µs  p(95)=272.61µs p(99)=44.23ms 
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=228.51ms min=2.12ms  med=94.01ms  max=5.78s    p(90)=348.82ms p(95)=804.91ms p(99)=3.31s   
+     http_reqs......................: 28718   317.559709/s
+     iteration_duration.............: avg=302.53ms min=52.72ms med=160.46ms max=6.03s    p(90)=471.24ms p(95)=923.4ms  p(99)=3.43s   
+     iterations.....................: 28715   317.526535/s
+     vus............................: 7       min=2              max=200
+     vus_max........................: 200     min=200            max=200
+
+
+--- STDERR ---
+time="2026-12-09T13:35:29Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

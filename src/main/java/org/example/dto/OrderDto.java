@@ -25,4 +25,19 @@ public record OrderDto(Long id, Long userId, OrderType orderType, OrderStatus st
                 order.getCancelledAt(), order.getCompletedAt(), order.getCreatedAt(), order.getUpdatedAt(),
                 items, total);
     }
+
+    public OrderDto withTransition(
+            OrderStatus nextStatus,
+            Long nextConfirmedBy,
+            Instant nextConfirmedAt,
+            Instant nextCancelledAt,
+            Instant nextCompletedAt,
+            Instant nextUpdatedAt) {
+        return new OrderDto(
+                id, userId, orderType, nextStatus,
+                tableNumber, recipientName, shippingPhone, shippingAddress,
+                paymentMethod, note, nextConfirmedBy, nextConfirmedAt,
+                nextCancelledAt, nextCompletedAt, createdAt, nextUpdatedAt,
+                items, totalAmount);
+    }
 }

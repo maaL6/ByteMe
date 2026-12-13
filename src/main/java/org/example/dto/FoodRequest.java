@@ -34,5 +34,13 @@ public record FoodRequest(
         Integer stockQuantity,
 
         @Pattern(regexp = "^(ACTIVE|INACTIVE)$", message = "Trạng thái phải là ACTIVE hoặc INACTIVE")
-        String status) {
+        String status,
+
+        @Min(value = 0, message = "expectedVersion không được âm")
+        Long expectedVersion) {
+
+    public FoodRequest(Long categoryId, String name, String description, BigDecimal price,
+            String imageUrl, Integer stockQuantity, String status) {
+        this(categoryId, name, description, price, imageUrl, stockQuantity, status, null);
+    }
 }

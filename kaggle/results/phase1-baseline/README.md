@@ -30,8 +30,8 @@ Log server không có dòng ERROR hay exception nào.
 
 ## Nhận xét
 
-- Độ trễ tăng gần tuyến tính theo số VUs: khoảng 100 ms lúc đầu, vượt 500 ms khi tải bắt đầu tăng, 8–11,8 s ở giai đoạn 500 VUs.
-- Throughput bão hòa quanh 100–140 RPS rồi giảm về 40–60 RPS ở cuối, nên tăng thêm VUs chỉ làm request xếp hàng lâu hơn.
+- Độ trễ tăng gần tuyến tính theo số VUs: khoảng 100 ms lúc đầu, vượt 500 ms khi tải bắt đầu tăng, 8 đến 11,8 s ở giai đoạn 500 VUs.
+- Throughput bão hòa quanh 100 đến 140 RPS rồi giảm về 40 đến 60 RPS ở cuối, nên tăng thêm VUs chỉ làm request xếp hàng lâu hơn.
 - Server chậm nhưng không lỗi. Chưa xác định được nút thắt cụ thể (query, pool kết nối hay CPU) vì mới chỉ đo từ phía k6.
 
 Đây là mốc "trước cải tiến" để so sánh với phase 2.

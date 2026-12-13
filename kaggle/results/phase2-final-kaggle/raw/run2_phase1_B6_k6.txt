@@ -1,0 +1,37 @@
+
+     ✗ POST /api/cart/items status is 200
+      ↳  99% — ✓ 2880 / ✗ 6
+     ✗ POST /api/cart/items zero HTTP 5xx
+      ↳  99% — ✓ 2885 / ✗ 1
+     ✗ POST /api/orders status is 201/400/409
+      ↳  99% — ✓ 2865 / ✗ 21
+     ✗ POST /api/orders zero HTTP 5xx
+      ↳  99% — ✓ 2865 / ✗ 21
+
+     cart_add_200......................: 2880   71.130018/s
+     cart_add_409_conflict.............: 5      0.12349/s
+     cart_add_http_5xx.................: 1      0.024698/s
+     checkout_400_empty_cart...........: 1      0.024698/s
+     checkout_409_concurrent_update....: 20     0.493958/s
+     checkout_409_insufficient_stock...: 2705   66.807881/s
+     checkout_conflicts_409............: 2725   67.30184/s
+     checkout_http_5xx.................: 21     0.518656/s
+     checkout_success..................: 139    3.433011/s
+     checks............................: 99.57% 11495 out of 11544
+     data_received.....................: 5.1 MB 125 kB/s
+     data_sent.........................: 4.1 MB 102 kB/s
+     http_req_blocked..................: avg=15.75µs  min=2.36µs   med=7.45µs   max=3.49ms   p(90)=9.9µs    p(95)=14.54µs  p(99)=310.66µs
+     http_req_connecting...............: avg=4.64µs   min=0s       med=0s       max=3.21ms   p(90)=0s       p(95)=0s       p(99)=204.48µs
+     http_req_duration.................: avg=16.74ms  min=3.18ms   med=15.47ms  max=133.37ms p(90)=33.53ms  p(95)=38.03ms  p(99)=49.86ms 
+       { expected_response:true }......: avg=26.77ms  min=5.31ms   med=25.89ms  max=133.37ms p(90)=37.19ms  p(95)=41.56ms  p(99)=51.86ms 
+     http_req_failed...................: 47.67% 2753 out of 5775
+     http_req_receiving................: avg=204.09µs min=22.03µs  med=169.49µs max=2.95ms   p(90)=341.27µs p(95)=476.22µs p(99)=1.03ms  
+     http_req_sending..................: avg=37.41µs  min=8.88µs   med=31.73µs  max=2.3ms    p(90)=50.02µs  p(95)=61.61µs  p(99)=145.1µs 
+     http_req_tls_handshaking..........: avg=0s       min=0s       med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting..................: avg=16.5ms   min=3.05ms   med=15.23ms  max=133.02ms p(90)=33.2ms   p(95)=37.77ms  p(99)=49.47ms 
+     http_reqs.........................: 5775   142.630505/s
+     iteration_duration................: avg=134.6ms  min=110.85ms med=132.5ms  max=222.84ms p(90)=148.05ms p(95)=156.39ms p(99)=181.19ms
+     iterations........................: 2886   71.278205/s
+     vus...............................: 3      min=1              max=19
+     vus_max...........................: 20     min=20             max=20
+

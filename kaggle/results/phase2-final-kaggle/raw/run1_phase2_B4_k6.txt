@@ -1,0 +1,27 @@
+
+     ✓ GET /api/cart status is 200
+     ✓ POST /api/cart/items status is 200
+
+     cart_add_200...................: 5878    97.278746/s
+     cart_get_200...................: 6002    99.3309/s
+     checks.........................: 100.00% 11880 out of 11880
+     data_received..................: 50 MB   830 kB/s
+     data_sent......................: 8.0 MB  132 kB/s
+     http_req_blocked...............: avg=16.2µs   min=2.93µs  med=8.57µs   max=1.88ms   p(90)=10.77µs  p(95)=20.11µs  p(99)=300.03µs
+     http_req_connecting............: avg=4.58µs   min=0s      med=0s       max=1.43ms   p(90)=0s       p(95)=0s       p(99)=199.81µs
+   ✗ http_req_duration..............: avg=184.82ms min=3.68ms  med=102.72ms max=986.55ms p(90)=520.94ms p(95)=579.62ms p(99)=672.08ms
+       { expected_response:true }...: avg=184.82ms min=3.68ms  med=102.72ms max=986.55ms p(90)=520.94ms p(95)=579.62ms p(99)=672.08ms
+   ✓ http_req_failed................: 0.00%   0 out of 11883
+     http_req_receiving.............: avg=243.84µs min=30.03µs med=171.29µs max=4.4ms    p(90)=474.18µs p(95)=663.45µs p(99)=1.33ms  
+     http_req_sending...............: avg=39.5µs   min=9.36µs  med=32.54µs  max=1.68ms   p(90)=53.01µs  p(95)=66.65µs  p(99)=190.84µs
+     http_req_tls_handshaking.......: avg=0s       min=0s      med=0s       max=0s       p(90)=0s       p(95)=0s       p(99)=0s      
+     http_req_waiting...............: avg=184.54ms min=3.48ms  med=102.49ms max=986.38ms p(90)=520.55ms p(95)=579.15ms p(99)=671.94ms
+     http_reqs......................: 11883   196.659295/s
+     iteration_duration.............: avg=235.75ms min=54.09ms med=153.5ms  max=1.03s    p(90)=571.73ms p(95)=630.17ms p(99)=722.71ms
+     iterations.....................: 11880   196.609646/s
+     vus............................: 5       min=2              max=98 
+     vus_max........................: 100     min=100            max=100
+
+
+--- STDERR ---
+time="2026-12-09T13:10:13Z" level=error msg="thresholds on metrics 'http_req_duration' have been crossed"

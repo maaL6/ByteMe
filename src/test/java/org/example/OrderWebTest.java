@@ -1,5 +1,7 @@
 package org.example;
 
+import jakarta.persistence.OptimisticLockException;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,10 +11,12 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.TransactionSystemException;
 import org.example.common.BusinessException;
 import org.example.config.SecurityConfiguration;
 import org.example.controller.OrderController;
@@ -145,6 +149,8 @@ class OrderWebTest {
                 case FORBIDDEN -> 403;
                 case NOT_FOUND -> 404;
                 case CONFLICT -> 409;
+                case PAYLOAD_TOO_LARGE -> 413;
+                case PRECONDITION_REQUIRED -> 428;
             };
             http.perform(get("/api/orders/1001").header("Authorization", "Bearer customer"))
                     .andExpect(status().is(expected)).andExpect(jsonPath("$.code").value(error.code()))
@@ -163,6 +169,59 @@ class OrderWebTest {
                     .andExpect(jsonPath("$.path").value("/api/orders"))
                     .andExpect(header().string("Cache-Control", "no-store"));
         }
+    }
+
+    @Test void optimisticAndWrappedTransactionConcurrencyErrorsMapTo409WhileGenericTxErrorsStay500() throws Exception {
+        doThrow(new ObjectOptimisticLockingFailureException("Food", 1L)).when(service).create(anyLong(), any());
+        http.perform(post("/api/orders").header("Authorization", "Bearer customer")
+                        .contentType("application/json")
+                        .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENCY_CONFLICT"))
+                .andExpect(jsonPath("$.message").value("Dữ liệu đã được cập nhật bởi giao dịch khác, vui lòng tải lại và thử lại."));
+
+        TransactionSystemException deadlockTx = new TransactionSystemException(
+                "Could not commit JPA transaction",
+                new RuntimeException("outer", new SQLException("Deadlock found when trying to get lock", "40001", 1213)));
+        doThrow(deadlockTx).when(service).create(anyLong(), any());
+        http.perform(post("/api/orders").header("Authorization", "Bearer customer")
+                        .header("X-Correlation-Id", "corr-deadlock-1213")
+                        .contentType("application/json")
+                        .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("X-Correlation-Id", "corr-deadlock-1213"))
+                .andExpect(jsonPath("$.code").value("CONCURRENT_UPDATE"));
+
+        TransactionSystemException lockTimeoutTx = new TransactionSystemException(
+                "Could not commit JPA transaction",
+                new SQLException("Lock wait timeout exceeded", "HY000", 1205));
+        doThrow(lockTimeoutTx).when(service).create(anyLong(), any());
+        http.perform(post("/api/orders").header("Authorization", "Bearer customer")
+                        .contentType("application/json")
+                        .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(header().exists("X-Correlation-Id"))
+                .andExpect(jsonPath("$.code").value("CONCURRENT_UPDATE"));
+
+        TransactionSystemException optimisticTx = new TransactionSystemException(
+                "Could not commit JPA transaction",
+                new OptimisticLockException("Row was updated or deleted by another transaction"));
+        doThrow(optimisticTx).when(service).create(anyLong(), any());
+        http.perform(post("/api/orders").header("Authorization", "Bearer customer")
+                        .contentType("application/json")
+                        .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENCY_CONFLICT"));
+
+        TransactionSystemException nonConcurrencyTx = new TransactionSystemException(
+                "Could not commit JPA transaction",
+                new IllegalStateException("Unexpected persistence failure"));
+        doThrow(nonConcurrencyTx).when(service).create(anyLong(), any());
+        http.perform(post("/api/orders").header("Authorization", "Bearer customer")
+                        .contentType("application/json")
+                        .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
     }
 
     @Test void numericEnumsAre400AndNeverReachService() throws Exception {

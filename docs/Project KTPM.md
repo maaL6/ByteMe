@@ -1,8 +1,8 @@
-# ByteMe — Use case cho một nhà hàng
+# ByteMe: Use case cho một nhà hàng
 
 Ứng dụng phục vụ **một nhà hàng duy nhất**. Khách hàng dùng cùng tài khoản, thực đơn và giỏ hàng để đặt món ăn tại chỗ (`DINE_IN`) hoặc giao về nhà (`DELIVERY`). Không có lựa chọn nhà hàng; dữ liệu món không có `restaurantId` và database không cần bảng `restaurants`.
 
-Tài liệu này giữ UC01–UC18 và ba vai trò: `CUSTOMER` đăng ký, xem thực đơn, quản lý giỏ và đơn của mình; `EMPLOYEE` xác nhận, xử lý đơn; `ADMIN` quản lý món ăn. Cả hai cách đặt món đều yêu cầu khách hàng đăng nhập. Chức năng đặt bàn, khách vãng lai và tích hợp cổng thanh toán chưa nằm trong phạm vi các use case này.
+Tài liệu này giữ UC01 đến UC18 và ba vai trò: `CUSTOMER` đăng ký, xem thực đơn, quản lý giỏ và đơn của mình; `EMPLOYEE` xác nhận, xử lý đơn; `ADMIN` quản lý món ăn. Cả hai cách đặt món đều yêu cầu khách hàng đăng nhập. Chức năng đặt bàn, khách vãng lai và tích hợp cổng thanh toán chưa nằm trong phạm vi các use case này.
 
 Quy tắc đơn hàng dùng chung:
 
@@ -57,7 +57,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 | **Requirement Description** | Cho phép người dùng mới tạo tài khoản khách hàng trên hệ thống. Hệ thống kiểm tra tính hợp lệ của thông tin, kiểm tra trùng lặp tài khoản, mã hóa mật khẩu và tạo mới người dùng. |
 | **Input** | fullName, email, phone, password, confirmPassword |
 | **Preconditions** | 1\. Khách hàng chưa đăng nhập vào hệ thống. 2\. Thiết bị có kết nối mạng và truy cập được vào ứng dụng/API. |
-| **Functional Requirement** | 1\. Khách hàng gửi yêu cầu đăng ký qua POST /api/auth/register. 2\. Hệ thống kiểm tra dữ liệu đầu vào: fullName không rỗng (≤ 150 ký tự), email đúng định dạng, phone là số nội địa 10 chữ số bắt đầu bằng 0 hoặc số quốc tế dạng +…, password và confirmPassword dài 8–72 ký tự và trùng khớp. 3\. Kiểm tra email/SĐT đã tồn tại hay chưa. 4\. Băm mật khẩu bằng BCrypt. 5\. Gán vai trò CUSTOMER và trạng thái ACTIVE. 6\. Lưu thông tin người dùng mới. 7\. Trả 201 Created với thông tin tài khoản (id, fullName, email, phone, role, status); không trả mật khẩu. |
+| **Functional Requirement** | 1\. Khách hàng gửi yêu cầu đăng ký qua POST /api/auth/register. 2\. Hệ thống kiểm tra dữ liệu đầu vào: fullName không rỗng (≤ 150 ký tự), email đúng định dạng, phone là số nội địa 10 chữ số bắt đầu bằng 0 hoặc số quốc tế dạng +…, password và confirmPassword dài 8 đến 72 ký tự và trùng khớp. 3\. Kiểm tra email/SĐT đã tồn tại hay chưa. 4\. Băm mật khẩu bằng BCrypt. 5\. Gán vai trò CUSTOMER và trạng thái ACTIVE. 6\. Lưu thông tin người dùng mới. 7\. Trả 201 Created với thông tin tài khoản (id, fullName, email, phone, role, status); không trả mật khẩu. |
 | **Nonfunctional Requirement** | 1\. Mật khẩu phải được băm một chiều bằng BCrypt. 2\. Tuân thủ thiết kế REST API, trả về JSON. |
 | **Error Handling** | 400 Bad Request (`VALIDATION_ERROR`): dữ liệu thiếu/sai định dạng; (`PASSWORD_MISMATCH`): password và confirmPassword không khớp. 409 Conflict (`ACCOUNT_CONFLICT`): email hoặc số điện thoại đã tồn tại. 500 Internal Server Error: lỗi hệ thống khi tạo tài khoản. |
 
@@ -147,7 +147,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 | UC11 | Cập nhật số lượng món | Khách hàng | Kiểm tra số lượng → cập nhật |
 | UC12 | Xóa món khỏi giỏ hàng | Khách hàng | Xóa item khỏi giỏ |
 
-# **UC07 — Cập nhật món ăn**
+# **UC07: Cập nhật món ăn**
 
 | Requirement ID | UC07 |
 | ----- | ----- |
@@ -162,7 +162,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 
 ### **API:** PUT /api/foods/{id}
 
-# **UC08 — Xoá món ăn**
+# **UC08: Xoá món ăn**
 
 | Requirement ID | UC08 |
 | ----- | ----- |
@@ -177,7 +177,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 
 ### **API:** DELETE /api/foods/{id}
 
-# **UC09 — Xem giỏ hàng**
+# **UC09: Xem giỏ hàng**
 
 | Requirement ID | UC09 |
 | ----- | ----- |
@@ -192,7 +192,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 
 ### **API:** GET /api/cart
 
-# **UC10 — Thêm món vào giỏ** 
+# **UC10: Thêm món vào giỏ**
 
 | Requirement ID | UC10 |
 | ----- | ----- |
@@ -207,7 +207,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 
 ### **API:** POST /api/cart/items
 
-# **UC11 — Cập nhật số lượng món**
+# **UC11: Cập nhật số lượng món**
 
 | Requirement ID | UC11 |
 | ----- | ----- |
@@ -222,7 +222,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 
 ### **API:** PUT /api/cart/items/{cartItemId}
 
-# **UC12 — Xoá món khỏi giỏ hàng**
+# **UC12: Xoá món khỏi giỏ hàng**
 
 | Requirement ID | UC12 |
 | ----- | ----- |
@@ -248,7 +248,7 @@ Sơ đồ kiến trúc và sequence: [architecture-single-restaurant.md](archite
 | UC17 | Cập nhật trạng thái đơn | Nhân viên | Thay đổi trạng thái đơn |
 | UC18 | Xem danh sách đơn cần xử lý | Nhân viên | Lấy các đơn đang chờ xử lý |
 
-**UC13 — Tạo đơn hàng**
+**UC13: Tạo đơn hàng**
 
 | Requirement ID | UC13 |
 | ----- | ----- |
@@ -289,7 +289,7 @@ Ví dụ giao về nhà:
 
 `customerId`, giá món và tổng tiền không lấy từ body; hệ thống xác định khách hàng từ JWT và đọc giỏ hiện tại. Số bàn là snapshot văn bản, không phải mã đặt chỗ.
 
-# **UC14 — Xem đơn hàng**
+# **UC14: Xem đơn hàng**
 
 | Requirement ID | UC14 |
 | ----- | ----- |
@@ -304,7 +304,7 @@ Ví dụ giao về nhà:
 
 ### **API:** GET /api/orders		| 	GET /api/orders/{orderId}
 
-### **UC15 — Hủy đơn hàng**
+### **UC15: Hủy đơn hàng**
 
 | Requirement ID | UC15 |
 | ----- | ----- |
@@ -319,7 +319,7 @@ Ví dụ giao về nhà:
 
 ### **API:** DELETE /api/orders/{orderId}
 
-# **UC16 — Xác nhận đơn hàng**
+# **UC16: Xác nhận đơn hàng**
 
 | Requirement ID | UC16 |
 | ----- | ----- |
@@ -334,7 +334,7 @@ Ví dụ giao về nhà:
 
 ### **API:** POST /api/orders/{orderId}/confirm
 
-# **UC17 — Cập nhật trạng thái đơn**
+# **UC17: Cập nhật trạng thái đơn**
 
 | Requirement ID | UC17 |
 | ----- | ----- |
@@ -359,7 +359,7 @@ Ví dụ chuyển đơn DELIVERY từ PROCESSING sang SHIPPING:
 
 Đơn DINE_IN ở PROCESSING dùng `{"status":"COMPLETED"}`; yêu cầu SHIPPING trả 409 Conflict.
 
-# **UC18 — Xem danh sách đơn cần xử lý**
+# **UC18: Xem danh sách đơn cần xử lý**
 
 | Requirement ID | UC18 |
 | ----- | ----- |

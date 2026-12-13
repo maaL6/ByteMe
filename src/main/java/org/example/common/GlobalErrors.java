@@ -1,13 +1,25 @@
 package org.example.common;
 
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PersistenceException;
+import jakarta.persistence.PessimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.example.platform.observability.CorrelationIdFilter;
+import org.example.service.AccountPersistenceException;
+import org.hibernate.StaleObjectStateException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -17,9 +29,25 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.sql.SQLException;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
 @RestControllerAdvice
 public class GlobalErrors {
     private static final Logger log = LoggerFactory.getLogger(GlobalErrors.class);
+    private static final int MYSQL_DUPLICATE_KEY = 1062;
+    private static final int MYSQL_LOCK_WAIT_TIMEOUT = 1205;
+    private static final int MYSQL_DEADLOCK = 1213;
+    private static final int MYSQL_OUT_OF_RANGE = 1264;
+    private static final int MYSQL_INCORRECT_DATETIME = 1292;
+    private static final int MYSQL_INCORRECT_STRING = 1366;
+    private static final int MYSQL_DATA_TOO_LONG = 1406;
+    private static final int MYSQL_FK_PARENT_REFERENCED = 1451;
+    private static final int MYSQL_FK_CHILD_CONSTRAINT = 1452;
+    private static final int MYSQL_NUMERIC_OVERFLOW = 1690;
+    private static final int MYSQL_CHECK_CONSTRAINT = 3819;
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ApiError> business(BusinessException e, HttpServletRequest r) {
@@ -28,6 +56,8 @@ public class GlobalErrors {
             case FORBIDDEN -> 403;
             case NOT_FOUND -> 404;
             case CONFLICT -> 409;
+            case PAYLOAD_TOO_LARGE -> 413;
+            case PRECONDITION_REQUIRED -> 428;
         };
         return error(r, status, e.code(), e.getMessage());
     }
@@ -56,17 +86,23 @@ public class GlobalErrors {
         return error(r, 405, "METHOD_NOT_ALLOWED", "Method không được hỗ trợ.");
     }
 
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    ResponseEntity<ApiError> integrity(DataIntegrityViolationException e, HttpServletRequest r) {
-        log.warn("Vi phạm ràng buộc dữ liệu tại {}: {}", r.getRequestURI(), e.getMostSpecificCause().getMessage());
-        return error(r, 409, "CONFLICT", "Dữ liệu trùng hoặc vi phạm ràng buộc.");
-    }
-
-    // Deadlock hoặc hết thời gian chờ khóa của InnoDB: transaction đã rollback, client gửi lại được.
-    @ExceptionHandler(PessimisticLockingFailureException.class)
-    ResponseEntity<ApiError> lockConflict(PessimisticLockingFailureException e, HttpServletRequest r) {
-        log.warn("Tranh chấp khóa tại {}: {}", r.getRequestURI(), e.getMostSpecificCause().getMessage());
-        return error(r, 409, "CONCURRENT_UPDATE", "Dữ liệu đang được cập nhật đồng thời, vui lòng thử lại.");
+    @ExceptionHandler({
+            DataAccessException.class,
+            TransactionSystemException.class,
+            PersistenceException.class,
+            AccountPersistenceException.class
+    })
+    ResponseEntity<ApiError> persistenceFailure(Exception e, HttpServletRequest r) {
+        DbErrorMapping mapped = classifyDatabaseFailure(e);
+        if (mapped != null) {
+            log.warn("Lỗi dữ liệu/đồng thời [correlationId={}] tại {}: status={}, code={}, cause={}, sqlErrorCode={}, sqlState={}",
+                    correlationId(), r.getRequestURI(), mapped.status(), mapped.code(),
+                    mapped.causeClass(), mapped.sqlErrorCode(), mapped.sqlState());
+            return error(r, mapped.status(), mapped.code(), mapped.message());
+        }
+        log.error("Lỗi persistence nội bộ [correlationId={}] tại {}: cause={}",
+                correlationId(), r.getRequestURI(), e.getClass().getSimpleName(), e);
+        return error(r, 500, "INTERNAL_ERROR", "Đã xảy ra lỗi hệ thống.");
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
@@ -76,8 +112,115 @@ public class GlobalErrors {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> internal(Exception e, HttpServletRequest r) {
-        log.error("Lỗi không xử lý tại {}", r.getRequestURI(), e);
+        log.error("Lỗi không xử lý [correlationId={}] tại {}", correlationId(), r.getRequestURI(), e);
         return error(r, 500, "INTERNAL_ERROR", "Đã xảy ra lỗi hệ thống.");
+    }
+
+    private static String correlationId() {
+        String id = MDC.get(CorrelationIdFilter.MDC_KEY);
+        return id != null ? id : "-";
+    }
+
+    private record DbErrorMapping(int status, String code, String message,
+                                  String causeClass, Integer sqlErrorCode, String sqlState) {}
+
+    private static DbErrorMapping classifyDatabaseFailure(Throwable root) {
+        SQLException sqlEx = findFirstCause(root, SQLException.class);
+        if (sqlEx != null) {
+            DbErrorMapping sqlMapped = classifySqlException(sqlEx);
+            if (sqlMapped != null) {
+                return sqlMapped;
+            }
+        }
+        if (hasCause(root, OptimisticLockingFailureException.class)
+                || hasCause(root, OptimisticLockException.class)
+                || hasCause(root, StaleObjectStateException.class)) {
+            return new DbErrorMapping(409, "CONCURRENCY_CONFLICT",
+                    "Dữ liệu đã được cập nhật bởi giao dịch khác, vui lòng tải lại và thử lại.",
+                    findCauseClass(root, OptimisticLockingFailureException.class,
+                            OptimisticLockException.class, StaleObjectStateException.class),
+                    sqlCodeOrNull(sqlEx), sqlStateOrNull(sqlEx));
+        }
+        if (hasCause(root, PessimisticLockingFailureException.class)
+                || hasCause(root, PessimisticLockException.class)
+                || hasCause(root, LockTimeoutException.class)
+                || hasCause(root, ConcurrencyFailureException.class)) {
+            return new DbErrorMapping(409, "CONCURRENT_UPDATE",
+                    "Dữ liệu đang được cập nhật đồng thời, vui lòng thử lại.",
+                    findCauseClass(root, PessimisticLockingFailureException.class,
+                            PessimisticLockException.class, LockTimeoutException.class,
+                            ConcurrencyFailureException.class),
+                    sqlCodeOrNull(sqlEx), sqlStateOrNull(sqlEx));
+        }
+        if (sqlEx == null && hasCause(root, DataIntegrityViolationException.class)) {
+            return new DbErrorMapping(409, "CONFLICT",
+                    "Dữ liệu trùng hoặc vi phạm ràng buộc.",
+                    DataIntegrityViolationException.class.getSimpleName(), null, null);
+        }
+        return null;
+    }
+
+    private static DbErrorMapping classifySqlException(SQLException sqlEx) {
+        int code = sqlEx.getErrorCode();
+        String state = sqlEx.getSQLState();
+        if (code == MYSQL_DEADLOCK || code == MYSQL_LOCK_WAIT_TIMEOUT) {
+            return new DbErrorMapping(409, "CONCURRENT_UPDATE",
+                    "Dữ liệu đang được cập nhật đồng thời, vui lòng thử lại.",
+                    sqlEx.getClass().getSimpleName(), code, state);
+        }
+        if (code == MYSQL_DATA_TOO_LONG
+                || code == MYSQL_OUT_OF_RANGE
+                || code == MYSQL_NUMERIC_OVERFLOW
+                || code == MYSQL_INCORRECT_DATETIME
+                || code == MYSQL_INCORRECT_STRING
+                || (state != null && state.startsWith("22"))) {
+            return new DbErrorMapping(400, "VALIDATION_ERROR",
+                    "Dữ liệu vượt quá độ dài hoặc phạm vi cho phép.",
+                    sqlEx.getClass().getSimpleName(), code, state);
+        }
+        if (code == MYSQL_DUPLICATE_KEY
+                || code == MYSQL_FK_PARENT_REFERENCED
+                || code == MYSQL_FK_CHILD_CONSTRAINT
+                || code == MYSQL_CHECK_CONSTRAINT
+                || (state != null && state.startsWith("23"))) {
+            return new DbErrorMapping(409, "CONFLICT",
+                    "Dữ liệu trùng hoặc vi phạm ràng buộc.",
+                    sqlEx.getClass().getSimpleName(), code, state);
+        }
+        return null;
+    }
+
+    private static <T extends Throwable> T findFirstCause(Throwable root, Class<T> target) {
+        Set<Throwable> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable curr = root; curr != null && visited.add(curr); curr = curr.getCause()) {
+            if (target.isInstance(curr)) {
+                return target.cast(curr);
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasCause(Throwable root, Class<? extends Throwable> target) {
+        return findFirstCause(root, target) != null;
+    }
+
+    @SafeVarargs
+    private static String findCauseClass(Throwable root, Class<? extends Throwable>... targets) {
+        for (Class<? extends Throwable> target : targets) {
+            Throwable found = findFirstCause(root, target);
+            if (found != null) {
+                return found.getClass().getSimpleName();
+            }
+        }
+        return root.getClass().getSimpleName();
+    }
+
+    private static Integer sqlCodeOrNull(SQLException sqlEx) {
+        return sqlEx != null ? sqlEx.getErrorCode() : null;
+    }
+
+    private static String sqlStateOrNull(SQLException sqlEx) {
+        return sqlEx != null ? sqlEx.getSQLState() : null;
     }
 
     public static ResponseEntity<ApiError> error(HttpServletRequest r, int status, String code, String message) {

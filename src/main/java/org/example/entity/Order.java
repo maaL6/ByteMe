@@ -30,6 +30,9 @@ public class Order {
     @Column(nullable = false, length = 20)
     private OrderStatus status;
 
+    @Version
+    private Long version;
+
     @Column(name = "table_number", length = 20)
     private String tableNumber;
 

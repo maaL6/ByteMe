@@ -173,13 +173,18 @@ def run():
         CATEGORIES.append(int(sql(f"INSERT INTO categories (name) VALUES ('{RUN}_{suffix}'); SELECT LAST_INSERT_ID();")))
     primary, primary_body = food("primary")
     secondary, secondary_body = food("secondary", price=10000)
-    inactive, _ = food("inactive", status="INACTIVE")
+    inactive, inactive_fixture_body = food("inactive", status="INACTIVE")
     permission_food, permission_body = food("permission")
     other_category, _ = food("other category", categoryId=CATEGORIES[1])
     items, _ = http("Public active menu", "GET", f"/api/foods?categoryId={CATEGORIES[0]}", 200)
     check("Menu excludes inactive food", inactive not in [item["id"] for item in items], "inactive excluded", "inactive present" if inactive in [item["id"] for item in items] else "excluded")
     http("Public detail", "GET", f"/api/foods/{primary}", 200)
-    http("Inactive detail", "GET", f"/api/foods/{inactive}", 404)
+    http("Inactive detail blocked for public", "GET", f"/api/foods/{inactive}", 404)
+    http("Inactive detail blocked for customer", "GET", f"/api/foods/{inactive}", 404, token=TOKENS["a"])
+    inactive_detail, inactive_headers = http("Admin reads inactive detail with ETag", "GET", f"/api/foods/{inactive}", 200, token=TOKENS["admin"])
+    check("Admin reads INACTIVE food and gets ETag",
+          inactive_detail.get("status") == "INACTIVE" and bool(inactive_headers.get("ETag")),
+          "INACTIVE with ETag", f"status={inactive_detail.get('status')}, ETag={inactive_headers.get('ETag')}")
     http("Missing food", "GET", "/api/foods/9223372036854775807", 404)
     http("Invalid food ID", "GET", "/api/foods/not-a-number", 400)
     http("Missing category", "GET", "/api/foods?categoryId=9223372036854775807", 404)
@@ -221,11 +226,41 @@ def run():
         http(label, "POST", "/api/foods", 400, food_body(label, **change), TOKENS["admin"])
     http("Price between zero and one", "POST", "/api/foods", 201,
          food_body("fractional price", price=0.5), TOKENS["admin"])
-    http("Admin updates food", "PUT", f"/api/foods/{secondary}", 200, secondary_body, TOKENS["admin"])
+    sec_detail, sec_headers = http("Fetch secondary food version", "GET", f"/api/foods/{secondary}", 200)
+    check("Food detail returns ETag", bool(sec_headers.get("ETag")), "ETag header present", sec_headers.get("ETag"))
+    http("Update with stock requires version precondition", "PUT", f"/api/foods/{secondary}", 428,
+         secondary_body, TOKENS["admin"], code="VERSION_PRECONDITION_REQUIRED")
+    http("Update with stale expectedVersion is 409", "PUT", f"/api/foods/{secondary}", 409,
+         secondary_body | {"expectedVersion": sec_detail["version"] + 99}, TOKENS["admin"], code="CONCURRENCY_CONFLICT")
+    updated_sec, updated_headers = http("Admin updates food", "PUT", f"/api/foods/{secondary}", 200,
+         secondary_body | {"price": 12000, "stockQuantity": 25, "expectedVersion": sec_detail["version"]}, TOKENS["admin"])
+    check("Admin PUT increments version and returns fresh ETag",
+          updated_sec.get("version") == sec_detail["version"] + 1
+          and updated_headers.get("ETag") == f'"{updated_sec["version"]}"',
+          f'version={sec_detail["version"] + 1}, ETag="{sec_detail["version"] + 1}"',
+          f'version={updated_sec.get("version")}, ETag={updated_headers.get("ETag")}')
     without_stock = {key: value for key, value in secondary_body.items() if key != "stockQuantity"}
-    value, _ = http("Update without optional stock", "PUT", f"/api/foods/{secondary}", 200, without_stock, TOKENS["admin"])
-    check("Omitted stock preserves current stock", value.get("stockQuantity") == 20, 20, value.get("stockQuantity"))
-    http("Restore isolated food fixture stock", "PUT", f"/api/foods/{secondary}", 200, secondary_body, TOKENS["admin"])
+    http("Update without optional stock requires version precondition", "PUT", f"/api/foods/{secondary}", 428,
+         without_stock, TOKENS["admin"], code="VERSION_PRECONDITION_REQUIRED")
+    value, meta_headers = http("Update without optional stock", "PUT", f"/api/foods/{secondary}", 200,
+                               without_stock, TOKENS["admin"], headers={"If-Match": updated_headers.get("ETag")})
+    check("Omitted stock preserves current stock", value.get("stockQuantity") == 25, 25, value.get("stockQuantity"))
+    restored_sec, restored_headers = http("Restore isolated food fixture stock via chained PUT ETag", "PUT", f"/api/foods/{secondary}", 200,
+         secondary_body, TOKENS["admin"], headers={"If-Match": meta_headers.get("ETag")})
+    check("Chained PUT with ETag restores stock and increments version",
+          restored_sec.get("stockQuantity") == 20
+          and restored_sec.get("version") == sec_detail["version"] + 3
+          and restored_headers.get("ETag") == f'"{sec_detail["version"] + 3}"',
+          f'stockQuantity=20, version={sec_detail["version"] + 3}, ETag="{sec_detail["version"] + 3}"',
+          f'stockQuantity={restored_sec.get("stockQuantity")}, version={restored_sec.get("version")}, ETag={restored_headers.get("ETag")}')
+    inactive_body = inactive_fixture_body | {"stockQuantity": 12, "status": "ACTIVE"}
+    reactivated, _ = http("Admin restocks and reactivates INACTIVE food", "PUT", f"/api/foods/{inactive}", 200,
+                          inactive_body, TOKENS["admin"], headers={"If-Match": inactive_headers.get("ETag")})
+    check("Reactivated food becomes ACTIVE", reactivated.get("status") == "ACTIVE" and reactivated.get("stockQuantity") == 12,
+          "ACTIVE/12", f"{reactivated.get('status')}/{reactivated.get('stockQuantity')}")
+    _, deactivated_headers = http("Admin deactivates reactivated fixture again", "DELETE", f"/api/foods/{inactive}", 204,
+                                  token=TOKENS["admin"], headers={"If-Match": f'"{reactivated.get("version")}"'})
+    check("DELETE returns fresh ETag", bool(deactivated_headers.get("ETag")), "ETag present", deactivated_headers.get("ETag"))
     GROUP = "Cart"
     http("Cart requires JWT", "GET", "/api/cart", 401)
     http("Invalid JWT", "GET", "/api/cart", 401, token="invalid")
@@ -289,8 +324,9 @@ def run():
     page, _ = http("Employee default order page", "GET", "/api/orders", 200, token=TOKENS["employee"])
     check("Employee defaults to active statuses", all(value["status"] in ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPING"] for value in page["content"]),
           "only active statuses", sorted(set(value["status"] for value in page["content"])))
+    primary_latest, _ = http("Fetch primary food version after checkout", "GET", f"/api/foods/{primary}", 200)
     http("Change menu price after checkout", "PUT", f"/api/foods/{primary}", 200,
-         primary_body | {"price": 30000, "stockQuantity": 18}, TOKENS["admin"])
+         primary_body | {"price": 30000, "stockQuantity": 18, "expectedVersion": primary_latest["version"]}, TOKENS["admin"])
     snapshot, _ = http("Read historical snapshot", "GET", f"/api/orders/{order_id}", 200, token=TOKENS["a"])
     check("Order price remains unchanged", snapshot["totalAmount"] == 50000, 50000, snapshot["totalAmount"])
     http("Cancel pending order", "DELETE", f"/api/orders/{order_id}", 200, token=TOKENS["a"])

@@ -1,0 +1,818 @@
+{
+  "run_1": {
+    "phase1": {
+      "pre_suites": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B0": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B1": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B2": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B3": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B4": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B5": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B6": {
+        "counts": {
+          "mysql_1213_deadlock": 6,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 4,
+          "optimistic_lock_failure": 27,
+          "stale_object_state": 27,
+          "unhandled_500_lines": 27,
+          "global_errors_lock_warn": 6,
+          "global_errors_integrity_warn": 4,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": [
+          "2026-12-09T13:00:17.272Z ERROR 6143 --- [byteme] [io-8080-exec-41] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#100]",
+          "Caused by: org.hibernate.StaleObjectStateException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#100]",
+          "2026-12-09T13:00:18.788Z  WARN 6143 --- [byteme] [o-8080-exec-148] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1062, SQLState: 23000",
+          "2026-12-09T13:00:18.798Z  WARN 6143 --- [byteme] [o-8080-exec-148] org.example.common.GlobalErrors          : Vi ph\u1ea1m r\u00e0ng bu\u1ed9c d\u1eef li\u1ec7u t\u1ea1i /api/cart/items: Duplicate entry '3-17' for key 'cart_items.uq_cart_items_cart_food'",
+          "2026-12-09T13:00:18.820Z  WARN 6143 --- [byteme] [io-8080-exec-80] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1062, SQLState: 23000",
+          "2026-12-09T13:00:18.838Z  WARN 6143 --- [byteme] [io-8080-exec-80] org.example.common.GlobalErrors          : Vi ph\u1ea1m r\u00e0ng bu\u1ed9c d\u1eef li\u1ec7u t\u1ea1i /api/cart/items: Duplicate entry '2-14' for key 'cart_items.uq_cart_items_cart_food'",
+          "2026-12-09T13:00:18.838Z ERROR 6143 --- [byteme] [o-8080-exec-190] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#137]",
+          "Caused by: org.hibernate.StaleObjectStateException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#137]",
+          "2026-12-09T13:00:18.865Z ERROR 6143 --- [byteme] [io-8080-exec-50] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#139]"
+        ]
+      },
+      "B7": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      }
+    },
+    "phase2": {
+      "pre_suites": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B0": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B1": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B2": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B3": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B4": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B5": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B6": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B7": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      }
+    }
+  },
+  "run_2": {
+    "phase1": {
+      "pre_suites": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B0": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B1": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B2": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B3": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B4": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 1,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 1,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": [
+          "2026-12-09T13:20:15.514Z  WARN 7142 --- [byteme] [o-8080-exec-103] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1062, SQLState: 23000",
+          "2026-12-09T13:20:15.552Z  WARN 7142 --- [byteme] [o-8080-exec-103] org.example.common.GlobalErrors          : Vi ph\u1ea1m r\u00e0ng bu\u1ed9c d\u1eef li\u1ec7u t\u1ea1i /api/cart/items: Duplicate entry '2-6' for key 'cart_items.uq_cart_items_cart_food'"
+        ]
+      },
+      "B5": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B6": {
+        "counts": {
+          "mysql_1213_deadlock": 20,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 5,
+          "optimistic_lock_failure": 22,
+          "stale_object_state": 22,
+          "unhandled_500_lines": 22,
+          "global_errors_lock_warn": 20,
+          "global_errors_integrity_warn": 5,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": [
+          "2026-12-09T13:22:16.444Z  WARN 7142 --- [byteme] [o-8080-exec-168] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1062, SQLState: 23000",
+          "2026-12-09T13:22:16.462Z  WARN 7142 --- [byteme] [o-8080-exec-168] org.example.common.GlobalErrors          : Vi ph\u1ea1m r\u00e0ng bu\u1ed9c d\u1eef li\u1ec7u t\u1ea1i /api/cart/items: Duplicate entry '2-16' for key 'cart_items.uq_cart_items_cart_food'",
+          "2026-12-09T13:22:16.506Z ERROR 7142 --- [byteme] [nio-8080-exec-9] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#100]",
+          "Caused by: org.hibernate.StaleObjectStateException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#100]",
+          "2026-12-09T13:22:16.995Z  WARN 7142 --- [byteme] [io-8080-exec-54] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1213, SQLState: 40001",
+          "2026-12-09T13:22:16.997Z  WARN 7142 --- [byteme] [io-8080-exec-54] org.example.common.GlobalErrors          : Tranh ch\u1ea5p kh\u00f3a t\u1ea1i /api/orders: Deadlock found when trying to get lock; try restarting transaction",
+          "2026-12-09T13:22:17.155Z ERROR 7142 --- [byteme] [o-8080-exec-167] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#116]",
+          "Caused by: org.hibernate.StaleObjectStateException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#116]",
+          "2026-12-09T13:22:17.309Z ERROR 7142 --- [byteme] [o-8080-exec-114] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#117]"
+        ]
+      },
+      "B7": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      }
+    },
+    "phase2": {
+      "pre_suites": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B0": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B1": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B2": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B3": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B4": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B5": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B6": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B7": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      }
+    }
+  },
+  "run_3": {
+    "phase1": {
+      "pre_suites": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B0": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B1": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B2": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B3": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B4": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B5": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B6": {
+        "counts": {
+          "mysql_1213_deadlock": 13,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 6,
+          "optimistic_lock_failure": 24,
+          "stale_object_state": 24,
+          "unhandled_500_lines": 24,
+          "global_errors_lock_warn": 13,
+          "global_errors_integrity_warn": 6,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": [
+          "2026-12-09T13:44:22.415Z  WARN 8151 --- [byteme] [io-8080-exec-27] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1062, SQLState: 23000",
+          "2026-12-09T13:44:22.442Z  WARN 8151 --- [byteme] [io-8080-exec-27] org.example.common.GlobalErrors          : Vi ph\u1ea1m r\u00e0ng bu\u1ed9c d\u1eef li\u1ec7u t\u1ea1i /api/cart/items: Duplicate entry '2-17' for key 'cart_items.uq_cart_items_cart_food'",
+          "2026-12-09T13:44:22.639Z ERROR 8151 --- [byteme] [o-8080-exec-118] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#106]",
+          "Caused by: org.hibernate.StaleObjectStateException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#106]",
+          "2026-12-09T13:44:23.011Z  WARN 8151 --- [byteme] [o-8080-exec-157] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1213, SQLState: 40001",
+          "2026-12-09T13:44:23.015Z  WARN 8151 --- [byteme] [o-8080-exec-157] org.example.common.GlobalErrors          : Tranh ch\u1ea5p kh\u00f3a t\u1ea1i /api/orders: Deadlock found when trying to get lock; try restarting transaction",
+          "2026-12-09T13:44:23.719Z  WARN 8151 --- [byteme] [o-8080-exec-100] o.h.engine.jdbc.spi.SqlExceptionHelper   : SQL Error: 1213, SQLState: 40001",
+          "2026-12-09T13:44:23.721Z  WARN 8151 --- [byteme] [o-8080-exec-100] org.example.common.GlobalErrors          : Tranh ch\u1ea5p kh\u00f3a t\u1ea1i /api/orders: Deadlock found when trying to get lock; try restarting transaction",
+          "2026-12-09T13:44:23.720Z ERROR 8151 --- [byteme] [o-8080-exec-185] org.example.common.GlobalErrors          : L\u1ed7i kh\u00f4ng x\u1eed l\u00fd t\u1ea1i /api/orders",
+          "org.springframework.orm.ObjectOptimisticLockingFailureException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#133]",
+          "Caused by: org.hibernate.StaleObjectStateException: Row was updated or deleted by another transaction (or unsaved-value mapping was incorrect): [org.example.entity.CartItem#133]"
+        ]
+      },
+      "B7": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      }
+    },
+    "phase2": {
+      "pre_suites": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B0": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B1": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B2": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B3": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B4": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B5": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B6": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      },
+      "B7": {
+        "counts": {
+          "mysql_1213_deadlock": 0,
+          "mysql_1205_lock_timeout": 0,
+          "mysql_1062_duplicate_key": 0,
+          "optimistic_lock_failure": 0,
+          "stale_object_state": 0,
+          "unhandled_500_lines": 0,
+          "global_errors_lock_warn": 0,
+          "global_errors_integrity_warn": 0,
+          "global_errors_concurrency_warn": 0
+        },
+        "sample_lines": []
+      }
+    }
+  }
+}

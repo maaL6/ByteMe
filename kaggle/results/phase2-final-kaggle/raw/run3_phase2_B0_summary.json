@@ -1,0 +1,200 @@
+{
+  "metrics": {
+    "group_duration": {
+      "avg": 3572.583294199316,
+      "min": 12.085653,
+      "med": 2308.356517,
+      "max": 13492.430116,
+      "p(90)": 9627.465382400003,
+      "p(95)": 10988.389317699999,
+      "p(99)": 12368.37053176
+    },
+    "vus_max": {
+      "value": 500,
+      "min": 500,
+      "max": 500
+    },
+    "http_req_receiving": {
+      "avg": 6.903266753412139,
+      "min": 0.022354,
+      "med": 0.06898,
+      "max": 1877.729303,
+      "p(90)": 1.1328124000000008,
+      "p(95)": 8.937770599999993,
+      "p(99)": 167.6643625999997
+    },
+    "http_req_failed": {
+      "passes": 0,
+      "fails": 15313,
+      "thresholds": {
+        "rate<0.01": false
+      },
+      "value": 0
+    },
+    "http_req_connecting": {
+      "p(95)": 0,
+      "p(99)": 16.130073519999968,
+      "avg": 1.629917223862079,
+      "min": 0,
+      "med": 0,
+      "max": 1622.322236,
+      "p(90)": 0
+    },
+    "vus": {
+      "value": 70,
+      "min": 2,
+      "max": 500
+    },
+    "iteration_duration": {
+      "min": 290.334785,
+      "med": 9584.253188,
+      "max": 24406.525301,
+      "p(90)": 21612.9246402,
+      "p(95)": 22417.256014249997,
+      "p(99)": 23448.1045831,
+      "avg": 10843.803650097683
+    },
+    "http_req_tls_handshaking": {
+      "p(99)": 0,
+      "avg": 0,
+      "min": 0,
+      "med": 0,
+      "max": 0,
+      "p(90)": 0,
+      "p(95)": 0
+    },
+    "checks": {
+      "passes": 15312,
+      "fails": 0,
+      "value": 1
+    },
+    "data_received": {
+      "count": 25013709,
+      "rate": 136305.55706831472
+    },
+    "http_req_duration{expected_response:true}": {
+      "max": 13456.611263,
+      "p(90)": 8803.992833800006,
+      "p(95)": 10646.9549288,
+      "p(99)": 12167.086095839997,
+      "avg": 2674.1218971065136,
+      "min": 8.669001,
+      "med": 1353.775814
+    },
+    "http_req_blocked": {
+      "med": 0.005911,
+      "max": 1622.621065,
+      "p(90)": 0.010360200000000005,
+      "p(95)": 0.020372999999999985,
+      "p(99)": 20.472886959999382,
+      "avg": 1.7719586624436718,
+      "min": 0.00175
+    },
+    "data_sent": {
+      "count": 3943054,
+      "rate": 21486.624475420525
+    },
+    "http_req_waiting": {
+      "p(95)": 10629.529028199999,
+      "p(99)": 12123.470182919995,
+      "avg": 2665.049027657547,
+      "min": 7.889245,
+      "med": 1347.60855,
+      "max": 13363.022756,
+      "p(90)": 8785.004985599999
+    },
+    "iterations": {
+      "count": 3828,
+      "rate": 20.85966829059652
+    },
+    "http_req_sending": {
+      "p(90)": 0.03669040000000002,
+      "p(95)": 0.06493559999999986,
+      "p(99)": 0.7435664799999949,
+      "avg": 2.1696026955527965,
+      "min": 0.005625,
+      "med": 0.01855,
+      "max": 1220.43615
+    },
+    "http_reqs": {
+      "count": 15313,
+      "rate": 83.44412239652678
+    },
+    "http_req_duration": {
+      "p(99)": 12167.086095839997,
+      "avg": 2674.1218971065136,
+      "min": 8.669001,
+      "med": 1353.775814,
+      "max": 13456.611263,
+      "p(90)": 8803.992833800006,
+      "p(95)": 10646.9549288,
+      "thresholds": {
+        "p(99)<1200": true,
+        "p(95)<500": true
+      }
+    }
+  },
+  "setup_data": {
+    "token": "<REDACTED>"
+  },
+  "root_group": {
+    "name": "",
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": {
+      "Public Endpoints (Catalog & Search)": {
+        "name": "Public Endpoints (Catalog & Search)",
+        "path": "::Public Endpoints (Catalog & Search)",
+        "id": "94e63431df0645cfef0358b36aaa8b9b",
+        "groups": {},
+        "checks": {
+          "GET /api/foods status is 200": {
+            "name": "GET /api/foods status is 200",
+            "path": "::Public Endpoints (Catalog & Search)::GET /api/foods status is 200",
+            "id": "5b6e4a514110c8a88cf0c83ca1804431",
+            "passes": 3828,
+            "fails": 0
+          },
+          "GET /api/foods/search status is 200": {
+            "name": "GET /api/foods/search status is 200",
+            "path": "::Public Endpoints (Catalog & Search)::GET /api/foods/search status is 200",
+            "id": "05889abb796d200d0c072fd207da1681",
+            "passes": 3828,
+            "fails": 0
+          }
+        }
+      },
+      "Protected Endpoints (Cart)": {
+        "id": "d4a82defbdb1b6ea4fd78aaf0c4e58a1",
+        "groups": {},
+        "checks": {
+          "GET /api/cart status is 200": {
+            "name": "GET /api/cart status is 200",
+            "path": "::Protected Endpoints (Cart)::GET /api/cart status is 200",
+            "id": "7da25ad06a0cbb91f04aef7d5a47432f",
+            "passes": 3828,
+            "fails": 0
+          }
+        },
+        "name": "Protected Endpoints (Cart)",
+        "path": "::Protected Endpoints (Cart)"
+      },
+      "Auth Token Generation": {
+        "id": "b057d1762ee2653c668a39c4bfad3327",
+        "groups": {},
+        "checks": {
+          "POST /api/auth/token status is 200": {
+            "name": "POST /api/auth/token status is 200",
+            "path": "::Auth Token Generation::POST /api/auth/token status is 200",
+            "id": "3b1628090b8647e947be9dd78d357c56",
+            "passes": 3828,
+            "fails": 0
+          }
+        },
+        "name": "Auth Token Generation",
+        "path": "::Auth Token Generation"
+      }
+    },
+    "checks": {}
+  }
+}
