@@ -10,8 +10,6 @@ import org.example.repository.FoodRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -26,9 +24,6 @@ public class FoodService {
 
     private final FoodRepository foodRepository;
     private final CategoryRepository categoryRepository;
-
-    @PersistenceContext
-    private EntityManager entityManager;
 
     @Transactional(readOnly = true)
     public List<FoodDto> getActiveFoods(Long categoryId) {
@@ -125,15 +120,14 @@ public class FoodService {
         if (foodRepository.reserveStock(id, quantity) == 0) {
             throw BusinessException.conflict("INSUFFICIENT_STOCK", "Món \"" + food.getName() + "\" không đủ tồn kho.");
         }
-        entityManager.refresh(food);
-        return FoodDto.fromEntity(food);
+        Food updatedFood = findFood(id);
+        return FoodDto.fromEntity(updatedFood);
     }
 
     @Transactional
     public void releaseStock(long id, int quantity) {
-        Food food = findFood(id);
+        findFood(id);
         foodRepository.releaseStock(id, quantity);
-        entityManager.refresh(food);
     }
 
     private Food findFood(long id) {

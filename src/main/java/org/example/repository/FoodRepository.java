@@ -9,12 +9,12 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface FoodRepository extends JpaRepository<Food, Long> {
-    @Modifying
+    @Modifying(clearAutomatically = true)
     @Query("update Food f set f.stockQuantity = f.stockQuantity - :quantity "
             + "where f.id = :id and f.stockQuantity >= :quantity")
     int reserveStock(@Param("id") Long id, @Param("quantity") Integer quantity);
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update Food f set f.stockQuantity = f.stockQuantity + :quantity where f.id = :id")
     int releaseStock(@Param("id") Long id, @Param("quantity") Integer quantity);
 

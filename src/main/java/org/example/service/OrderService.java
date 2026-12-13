@@ -134,8 +134,6 @@ public class OrderService {
     private Order moveTo(Order order, OrderStatus next, long actorId) {
         Instant now = now();
         if (next == OrderStatus.CANCELLED) {
-            // Restore reserved stock.
-            order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
             order.setCancelledAt(now);
         }
         if (next == OrderStatus.CONFIRMED) {
@@ -147,6 +145,10 @@ public class OrderService {
         // JPA persists changes at commit.
         order.setStatus(next);
         order.setUpdatedAt(now);
+        if (next == OrderStatus.CANCELLED) {
+            // Stock updates clear the persistence context, so persist the order state first.
+            order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
+        }
         return order;
     }
 
