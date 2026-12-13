@@ -2,9 +2,24 @@
 
 ## Trạng thái
 
-**Đã đo các mốc `base`, `db`, `db-cache` và `db-cache-concurrency`.** Kết quả mốc `db-cache-concurrency` ngày 2026-12-08 UTC nằm trong thư mục `byteme-db-cache-r1-benchmark-results (1)`; cả ba lượt checkout đạt 10 đơn thành công, từ chối đúng 40 giỏ thiếu hàng và đưa tồn kho về 0.
+**Đã hoàn thành toàn bộ các đợt đo:**
+- **Đọc tách riêng (`50 VU / pacing 100 ms`, 6.000 món):** `base`, `db`, `db-cache` (02–05/12), `db-cache-concurrency` (08/12) và **T1 Final `8e27268`** (`09/12`, lưu tại [`final-r1-artifacts/`](final-r1-artifacts/README.md)).
+- **Hỗn hợp 500 VU giống Pha 1 (đợt A2 — Base `510f641` vs Final `781b931`):** đã chạy trong cùng 1 phiên Kaggle CPU ngày `2026-12-13 UTC`, chi tiết từng lượt và raw lưu tại [`mixed-a2/README.md`](mixed-a2/README.md).
 
-Ba mốc dùng 50 VU/pacing 100 ms. `db-cache` chạy trên SHA `02635a579fb852c894929751167ef0cc393d171d`; source cache hiện tại đã thay đổi sau SHA này. Benchmark cache bật/tắt `RATE=30` là phép đo riêng. Raw archive hiện được liệt kê ở đường dẫn cục bộ trong bảng bên dưới; repository chưa có các file raw hoặc đường dẫn chia sẻ chung.
+## Kết quả benchmark hỗn hợp 500 VU (đợt A2 — 2026-12-13 UTC)
+
+Cùng 1 phiên Kaggle CPU (`4 vCPU Xeon 2.20GHz`, `31 GiB RAM`, `Java 21.0.13.1`, `MySQL 8.4.13`, `k6 v2.4.0`), reset `schema.sql → seed.sql` (`18` món) trước mỗi lượt, `SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=50`, `AUTH_LOGIN_IP_LIMIT=1000000`, `AUTH_LOGIN_EMAIL_LIMIT=1000000`. Chi tiết từng lượt nằm tại [`mixed-a2/README.md`](mixed-a2/README.md).
+
+| Chỉ số / Endpoint (median 3 lượt) | Base (`510f641`) | Final (`781b931`) | Thay đổi Base → Final |
+|---|---:|---:|---|
+| Tổng Requests (3 phút) | 18,394 | 134,274 | **×7.30** |
+| Throughput (`RPS`) | 101.60 | 740.23 | **×7.29** |
+| Tổng hợp `http_req_duration` p50 / p95 / p99 (ms) | 1,032.75 / 8,190.25 / 10,129.30 | 107.34 / 362.53 / 2,669.57 | **p95 -95.6%** (đạt ngưỡng `< 500 ms`) |
+| `GET /api/foods` p50 / p95 / p99 (ms) | 345.73 / 3,394.34 / 4,061.81 | 104.73 / 293.25 / 391.75 | **p95 -91.4%** (`0%` lỗi) |
+| `GET /api/foods/search?q=Phở` p50 / p95 / p99 (ms) | 364.26 / 2,990.71 / 4,100.24 | 95.25 / 254.34 / 351.75 | **p95 -91.5%** (`0%` lỗi) |
+| `GET /api/cart` p50 / p95 / p99 (ms) | 491.80 / 3,439.66 / 4,203.40 | 114.61 / 278.26 / 374.07 | **p95 -91.9%** (`0%` lỗi) |
+| `POST /api/auth/token` p50 / p95 / p99 (ms) | 6,114.11 / 9,916.36 / 10,879.30 | 117.13 / 2,639.91 / 3,168.34 | **p95 -73.4%** (median `32,027` lượt `503 AUTH_OVERLOADED`; `0%` lỗi ngoài dự kiến) |
+| Java CPU avg / MySQL CPU avg / Host CPU avg | 369.83% / 13.46% / 97.84% | 286.43% / 52.34% / 96.67% | Bulkhead giải phóng CPU cho 3 API đọc/giỏ hàng |
 
 ## Kết quả mốc `db-cache-concurrency` — 2026-12-08 UTC
 
