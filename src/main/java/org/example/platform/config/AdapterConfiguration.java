@@ -11,19 +11,32 @@ import org.springframework.context.annotation.*;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.core.*;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.example.common.ConcurrencyControl;
 import org.example.dto.*;
 import org.example.repository.AccountRepository;
 import org.example.service.*;
+import org.example.platform.resilience.*;
 import org.example.platform.security.*;
 @Configuration
 public class AdapterConfiguration {
     @Bean Clock clock() { return Clock.systemUTC(); }
     // Benchmark A/B: false = hành vi Pha 1 (không kiểm soát đồng thời); mặc định true.
-    @Bean org.example.common.ConcurrencyControl concurrencyControl(
+    @Bean ConcurrencyControl concurrencyControl(
             @Value("${byteme.checkout.concurrency-control:true}") boolean enabled) {
         if (!enabled) org.slf4j.LoggerFactory.getLogger(AdapterConfiguration.class).warn(
                 "byteme.checkout.concurrency-control=false: checkout/hủy đơn chạy theo hành vi Pha 1, chỉ dùng cho benchmark A/B");
-        return new org.example.common.ConcurrencyControl(enabled);
+        return new ConcurrencyControl(enabled);
+    }
+    @Bean TransientLockRetryConfig transientLockRetryConfig(
+            @Value("${byteme.transient-retry.enabled:true}") boolean enabled,
+            @Value("${byteme.transient-retry.max-attempts:3}") int maxAttempts,
+            @Value("${byteme.transient-retry.initial-backoff-ms:25}") long initialBackoffMs,
+            @Value("${byteme.transient-retry.max-backoff-ms:100}") long maxBackoffMs) {
+        return new TransientLockRetryConfig(enabled, maxAttempts, initialBackoffMs, maxBackoffMs);
+    }
+    @Bean TransientLockRetryAspect transientLockRetryAspect(
+            TransientLockRetryConfig config, ConcurrencyControl concurrencyControl) {
+        return new TransientLockRetryAspect(config, concurrencyControl);
     }
     @Bean PasswordHasher passwordHasher() { return new BCryptPasswordHasher(); }
     @Bean RSAKey rsaKey(@Value("${auth.private-key-file}") String privateFile,@Value("${auth.public-key-file}") String publicFile) throws Exception {
