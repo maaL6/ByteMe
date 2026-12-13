@@ -18,6 +18,7 @@ import org.example.dto.*;
 import org.example.entity.*;
 import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
+import org.example.repository.OrderItemWriteRepository;
 import org.example.service.OrderService;
 import org.example.service.OrderEventPublisher;
 import org.example.shared.api.Role;
@@ -30,15 +31,20 @@ class OrderServiceTest {
     static final long CUSTOMER = 4;
     static final long EMPLOYEE = 2;
     OrderRepository orders;
+    OrderItemWriteRepository itemWrites;
     CartService carts;
     FoodService foods;
     OrderService service;
 
     @BeforeEach void setUp() {
         orders = mock(OrderRepository.class);
+        itemWrites = mock(OrderItemWriteRepository.class);
+        when(itemWrites.insertAndReload(any(), anyList())).thenAnswer(call -> {
+            Order saved = call.getArgument(0); saved.getItems().addAll(call.getArgument(1)); return saved;
+        });
         carts = mock(CartService.class);
         foods = mock(FoodService.class);
-        service = new OrderService(orders, mock(OrderReadRepository.class), carts, foods,
+        service = new OrderService(orders, itemWrites, mock(OrderReadRepository.class), carts, foods,
                 mock(OrderEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
         when(orders.cancelIf(anyLong(), any(), any(), any(), anySet())).thenReturn(1);
         when(orders.findById(anyLong())).thenAnswer(call -> orders.findByIdForUpdate(call.getArgument(0)));
@@ -104,6 +110,7 @@ class OrderServiceTest {
         sequence.verify(orders).save(any());
         sequence.verify(carts).clearCart(4);
         sequence.verify(foods).reserveStock(cart);
+        verifyNoInteractions(itemWrites);
     }
 
     @Test void missingCartIsEmptyCartAndDoesNotTouchFoodsOrOrders() {

@@ -47,3 +47,14 @@ Kịch bản `storm` hiện gửi thêm ba luồng đọc tìm kiếm trong 5 gi
 ảnh hưởng lên API đọc; số liệu này được ghi ở `browse_during_checkout_duration`
 và `browse_during_checkout_errors`. Lần thử gốc không có luồng đọc, nên không
 so sánh trực tiếp số đó với lượt cũ.
+
+`BYTEME_WRITE_MODES=thousand10 BYTEME_VU_SCALE=2` dựng sẵn 1.000 giỏ, mỗi giỏ
+10 món khác nhau chọn xác định từ 17 món ACTIVE, rồi gửi 1.000 checkout gần
+đồng thời. Tồn ban đầu của mỗi món là 10.000. Phần setup dùng SQL, nên kịch
+bản đo POST checkout chứ không đo tốc độ thêm 10.000 món vào giỏ. Kết quả
+`.verification.tsv` đối chiếu đơn, giỏ, trùng đơn và toàn bộ tồn kho.
+
+Dùng `BYTEME_REQUEST_TIMEOUT=90s` để đặt timeout HTTP cho workload
+`thousand10` khi thử hàng chờ dài; mặc định 30 giây. Timeout client phải được
+công bố cùng kết quả vì có thể ảnh hưởng việc nhận kết quả sau khi server đã
+xử lý xong.
