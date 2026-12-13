@@ -108,6 +108,18 @@ class OrderWebTest {
                 .andExpect(status().isCreated()).andExpect(header().string("Location", "/api/orders/1001"));
         verify(idempotentCheckout).create(eq(4L), eq("retry-1"), any());
         verify(service, never()).create(anyLong(), any());
+        verify(checkout, never()).submit(anyLong(), any());
+    }
+
+    @Test void creationWithoutKeyUsesEnabledBatchCoordinator() throws Exception {
+        when(checkout.enabled()).thenReturn(true);
+        when(checkout.submit(anyLong(), any())).thenReturn(order(OrderType.DINE_IN, OrderStatus.PENDING));
+        http.perform(post("/api/orders").header("Authorization", "Bearer customer")
+                .contentType("application/json")
+                .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
+                .andExpect(status().isCreated());
+        verify(checkout).submit(eq(4L), any());
+        verifyNoInteractions(idempotentCheckout);
     }
 
     @Test void busyCheckoutReturnsRetryAfter() throws Exception {

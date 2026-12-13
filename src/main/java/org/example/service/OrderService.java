@@ -93,11 +93,7 @@ public class OrderService {
         List<OrderDto> result = new ArrayList<>(commands.size());
         for (int i = 0; i < commands.size(); i++) {
             Order order = saved.get(i);
-            carts.get(commands.get(i).customerId()).forEach((foodId, quantity) -> {
-                FoodDto food = reserved.get(foodId);
-                addItem(order, food, food.price(), quantity);
-            });
-            result.add(OrderDto.fromEntity(order));
+            result.add(writeItems(order, carts.get(commands.get(i).customerId()), reserved));
         }
         return result;
     }
@@ -115,6 +111,10 @@ public class OrderService {
         // Trừ kho theo mã món tăng dần, rồi thêm dòng đơn theo thứ tự giỏ hàng.
         // Lỗi kho sẽ rollback cả header và thao tác dọn giỏ.
         Map<Long, FoodDto> reserved = foodService.reserveStock(cart);
+        return writeItems(saved, cart, reserved);
+    }
+
+    private OrderDto writeItems(Order saved, Map<Long, Integer> cart, Map<Long, FoodDto> reserved) {
         // For small carts, the original JPA path avoids the reload queries required by JDBC.
         if (cart.size() < 4) {
             cart.forEach((foodId, quantity) -> {
