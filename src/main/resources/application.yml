@@ -116,7 +116,18 @@ auth:
     ip-limit: ${AUTH_REGISTER_IP_LIMIT:5}
     window-seconds: ${AUTH_REGISTER_WINDOW_SECONDS:3600}
 byteme:
-  # Rate limit API (ADR-07), đếm theo tài khoản (search: theo IP), quota trên mỗi cửa sổ window-seconds.
+  checkout:
+    max-concurrency: ${CHECKOUT_MAX_CONCURRENCY:32}
+    queue-size: ${CHECKOUT_QUEUE_SIZE:500}
+    max-wait: ${CHECKOUT_MAX_WAIT:4s}
+  orders:
+    batching:
+      enabled: ${ORDER_BATCHING_ENABLED:true}
+      workers: ${ORDER_BATCHING_WORKERS:4}
+      max-batch: ${ORDER_BATCHING_MAX_BATCH:32}
+      max-queue: ${ORDER_BATCHING_MAX_QUEUE:2000}
+      max-queue-wait: ${ORDER_BATCHING_MAX_QUEUE_WAIT:5s}
+  # Rate limit API (ADR-08), đếm theo tài khoản (search: theo IP), quota trên mỗi cửa sổ window-seconds.
   # Tắt khi đo tải bằng một IP/ít tài khoản: API_RATE_LIMIT_ENABLED=false.
   rate-limit:
     enabled: ${API_RATE_LIMIT_ENABLED:true}

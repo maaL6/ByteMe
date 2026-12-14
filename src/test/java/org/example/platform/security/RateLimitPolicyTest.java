@@ -16,7 +16,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Chính sách rate limit pha 2 (ADR-07): đăng nhập chỉ tính lượt sai, đăng ký theo IP, API theo tài khoản/IP. */
+/** Chính sách rate limit pha 2 (ADR-08): đăng nhập chỉ tính lượt sai, đăng ký theo IP, API theo tài khoản/IP. */
 class RateLimitPolicyTest {
     static final class MutableClock extends Clock {
         volatile Instant time = Instant.parse("2026-12-01T00:00:00Z");

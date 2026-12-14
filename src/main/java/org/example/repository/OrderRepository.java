@@ -8,6 +8,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 
 import java.time.Instant;
 import java.util.Collection;
@@ -15,6 +18,9 @@ import java.util.List;
 import java.util.Set;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.id = :id")
+    Optional<Order> findByIdForUpdate(Long id);
     // Null owner or type disables that filter.
     String FILTER = """
             from Order o
@@ -28,6 +34,12 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     @Query("select count(o) " + FILTER)
     long countMatching(Long userId, Collection<OrderStatus> statuses, OrderType type);
+
+    // Employee queries have no owner filter. Avoid referencing user_id in these counts so MySQL
+    // can count directly from the covering status indexes, even with prepared statements.
+    long countByStatus(OrderStatus status);
+
+    long countByStatusAndOrderType(OrderStatus status, OrderType type);
 
     // Visit one index range per active status. Match the collation of orders.status.
     @Query(value = """

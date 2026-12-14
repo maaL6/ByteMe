@@ -155,6 +155,17 @@ bash scripts/issue-local-tokens.sh
 ## 5. Quy trình Đặt hàng & Vòng đời đơn
 
 ### Tạo đơn hàng (`POST /api/orders`)
+
+Checkout hỗ trợ header tùy chọn `Idempotency-Key` (1–128 ký tự ASCII hiển thị). Retry cùng khách, khóa và thông tin đặt trả cùng đơn với trạng thái hiện tại, kể cả khi giỏ đã đổi. Dùng lại khóa với thông tin khác trả `409 IDEMPOTENCY_KEY_REUSED`. Chỉ lần thành công mới giữ khóa; nếu checkout rollback có thể thử lại. Không tự động hết hạn khóa.
+
+Checkout có `Idempotency-Key` chạy transaction riêng, với tối đa 32 transaction đồng thời và 500 request chờ tối đa 4 giây theo mặc định. Điều chỉnh bằng `CHECKOUT_MAX_CONCURRENCY`, `CHECKOUT_QUEUE_SIZE`, `CHECKOUT_MAX_WAIT`. Checkout không có khóa dùng bộ gom lô và hàng đợi riêng (mặc định 4 worker, 2.000 request chờ tối đa 5 giây); khi tắt batching, đường này dùng giới hạn `CHECKOUT_*`. Hai giới hạn áp dụng riêng từng backend và cùng chia sẻ pool DB, nên cần tính tổng số kết nối khi cấu hình. Khi quá tải API trả `503 CHECKOUT_BUSY` kèm `Retry-After: 1`; client nên retry có backoff và giữ nguyên `Idempotency-Key`.
+
+Với database hiện có, áp dụng [migration V8](src/main/resources/db/migration/V8__checkout_idempotency.sql) trước khi dùng header này.
+
+```sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < src/main/resources/db/migration/V8__checkout_idempotency.sql
+```
+
 Client không gửi danh sách món hay đơn giá; hệ thống tự đọc từ giỏ hàng hiện tại và tính toán tổng tiền.
 
 - **Đơn ăn tại chỗ (`DINE_IN`):**
@@ -258,7 +269,7 @@ Số đo local (Kaggle còn chờ): khi 100 luồng login chạy song song, brow
 
 ### 8.2.1 Rate limiting hai lớp
 
-Chi tiết: `docs/phase2/ADR-07-rate-limiting.md`.
+Chi tiết: `docs/phase2/ADR-08-rate-limiting.md`.
 
 - **Gateway (Nginx, `deploy/nginx.conf`):** chặn theo IP trước khi request vào JVM. Đăng nhập/đăng ký 1 r/s, tìm kiếm 10 r/s, các API khác 50 r/s; `/api/orders` và `/api/cart` thêm giới hạn theo token. `/actuator/*` (trừ health) bị chặn.
 - **Backend:** đăng nhập chỉ tính lượt sai mật khẩu (10 lần mỗi cặp email + IP, 50 lần mỗi email); đăng ký 5 lần/giờ mỗi IP; đặt đơn 10, sửa giỏ 60, đọc đơn 120 lần/phút mỗi tài khoản; tìm kiếm 60 lần/phút mỗi IP. Vượt quota trả `429` + `Retry-After`.

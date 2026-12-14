@@ -16,7 +16,7 @@ export BYTEME_ORDERS_CQRS_ENABLED="${BYTEME_ORDERS_CQRS_ENABLED:-false}"
 export BYTEME_FLASH_SALE_MESSAGING_ENABLED="${BYTEME_FLASH_SALE_MESSAGING_ENABLED:-false}"
 export BYTEME_NOTIFICATIONS_ENABLED="${BYTEME_NOTIFICATIONS_ENABLED:-false}"
 export BYTEME_SALES_REPORT_ENABLED="${BYTEME_SALES_REPORT_ENABLED:-false}"
-# Rate limit API (ADR-07) tính theo IP/tài khoản; bộ phát tải dùng một IP nên tắt để giữ workload cũ.
+# Rate limit API (ADR-08) tính theo IP/tài khoản; bộ phát tải dùng một IP nên tắt để giữ workload cũ.
 export API_RATE_LIMIT_ENABLED="${API_RATE_LIMIT_ENABLED:-false}"
 
 # Keep heap and bind address identical across runs.

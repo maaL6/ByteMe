@@ -12,6 +12,7 @@ import org.example.dto.OrderReadItem;
 import org.example.entity.*;
 import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
+import org.example.repository.OrderItemWriteRepository;
 import org.example.shared.api.Role;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -21,7 +22,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,6 +43,7 @@ public class OrderService {
             .collect(Collectors.joining("\",\"", "[\"", "\"]"));
 
     private final OrderRepository orders;
+    private final OrderItemWriteRepository orderItemWrites;
     private final OrderReadRepository orderReads;
     private final CartService cartService;
     private final FoodService foodService;
@@ -48,6 +52,51 @@ public class OrderService {
 
     @Value("${byteme.orders.cqrs-enabled:false}")
     private boolean cqrsEnabled;
+
+    /** Kiểm tra và chuẩn hóa yêu cầu đặt đơn theo loại đơn (không chạm DB). */
+    public CreateOrderRequest validate(CreateOrderRequest request) {
+        return applyOrderTypeRules(request);
+    }
+
+    /** Một yêu cầu đặt đơn đã qua {@link #validate}, dùng cho đặt đơn theo lô. */
+    public record CheckoutCommand(long customerId, CreateOrderRequest input) {}
+
+    /**
+     * Pha 2 (ADR-07): đặt nhiều đơn của NHIỀU KHÁCH KHÁC NHAU trong MỘT transaction.
+     * Mỗi món chỉ bị trừ kho MỘT lần cho cả lô (tổng số lượng), nên khóa hàng món và lần COMMIT
+     * được chia cho mọi đơn trong lô thay vì mỗi đơn giữ khóa riêng.
+     * Bất kỳ lỗi nào (giỏ rỗng, thiếu kho, món ngừng bán...) đều làm rollback cả lô; bên gọi
+     * (CheckoutCoordinator) khi đó xử lý lại từng đơn bằng {@link #create} để mỗi khách nhận đúng lỗi của mình.
+     */
+    @Transactional
+    public List<OrderDto> createBatch(List<CheckoutCommand> commands) {
+        if (commands.stream().map(CheckoutCommand::customerId).distinct().count() != commands.size()) {
+            throw new IllegalArgumentException("Một lô không được có hai đơn của cùng một khách");
+        }
+        // 1) Khóa giỏ theo mã khách tăng dần (thứ tự khóa cố định giữa các lô) và đọc món.
+        Map<Long, Map<Long, Integer>> carts = new HashMap<>();
+        commands.stream().map(CheckoutCommand::customerId).sorted().forEach(customerId -> {
+            Map<Long, Integer> cart = cartService.getItemsForCheckout(customerId);
+            if (cart.isEmpty()) throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
+            carts.put(customerId, cart);
+        });
+        // 2) Phần không tranh chấp: header đơn và dọn giỏ của từng khách.
+        List<Order> saved = new ArrayList<>(commands.size());
+        Map<Long, Integer> total = new HashMap<>();
+        for (CheckoutCommand command : commands) {
+            saved.add(orders.save(newOrder(command.customerId(), command.input())));
+            cartService.clearCart(command.customerId());
+            carts.get(command.customerId()).forEach((foodId, quantity) -> total.merge(foodId, quantity, Integer::sum));
+        }
+        // 3) Vùng tranh chấp: trừ kho MỘT lần mỗi món cho tổng của cả lô, theo mã món tăng dần.
+        Map<Long, FoodDto> reserved = foodService.reserveStock(total);
+        List<OrderDto> result = new ArrayList<>(commands.size());
+        for (int i = 0; i < commands.size(); i++) {
+            Order order = saved.get(i);
+            result.add(writeItems(order, carts.get(commands.get(i).customerId()), reserved));
+        }
+        return result;
+    }
 
     // Checkout runs atomically.
     @Transactional
@@ -62,11 +111,25 @@ public class OrderService {
         // Trừ kho theo mã món tăng dần, rồi thêm dòng đơn theo thứ tự giỏ hàng.
         // Lỗi kho sẽ rollback cả header và thao tác dọn giỏ.
         Map<Long, FoodDto> reserved = foodService.reserveStock(cart);
-        cart.forEach((foodId, quantity) -> {
-            FoodDto food = reserved.get(foodId);
-            addItem(saved, food, food.price(), quantity);
-        });
-        return OrderDto.fromEntity(saved);
+        return writeItems(saved, cart, reserved);
+    }
+
+    private OrderDto writeItems(Order saved, Map<Long, Integer> cart, Map<Long, FoodDto> reserved) {
+        // For small carts, the original JPA path avoids the reload queries required by JDBC.
+        if (cart.size() < 4) {
+            cart.forEach((foodId, quantity) -> {
+                FoodDto food = reserved.get(foodId);
+                addItem(saved, food, food.price(), quantity);
+            });
+            return OrderDto.fromEntity(saved);
+        }
+        List<OrderItem> items = cart.entrySet().stream().map(entry -> {
+            FoodDto food = reserved.get(entry.getKey());
+            return OrderItem.builder().order(saved).foodId(food.id()).foodName(food.name())
+                    .unitPrice(food.price()).quantity(entry.getValue()).build();
+        }).toList();
+        Order reloaded = orderItemWrites.insertAndReload(saved, items);
+        return OrderDto.fromEntity(reloaded);
     }
 
     @Transactional
@@ -121,9 +184,14 @@ public class OrderService {
         List<OrderDto> content = cqrsEnabled
                 ? readProjections(ownerId, statuses, type, page, size)
                 : orders.findPage(ownerId, statuses, type, page, size).stream().map(OrderDto::fromEntity).toList();
-        long total = role == Role.EMPLOYEE && status == null
-                ? orders.countEmployeeQueue(EMPLOYEE_QUEUE_JSON, type == null ? null : type.name())
-                : orders.countMatching(ownerId, statuses, type);
+        long total;
+        if (role == Role.EMPLOYEE && status == null) {
+            total = orders.countEmployeeQueue(EMPLOYEE_QUEUE_JSON, type == null ? null : type.name());
+        } else if (role == Role.EMPLOYEE) {
+            total = type == null ? orders.countByStatus(status) : orders.countByStatusAndOrderType(status, type);
+        } else {
+            total = orders.countMatching(ownerId, statuses, type);
+        }
         return new OrderPage(content, page, size, total);
     }
 
@@ -149,7 +217,7 @@ public class OrderService {
 
     @Transactional
     public OrderDto cancel(long customerId, long orderId) {
-        Order order = orders.findById(orderId).orElseThrow(OrderService::orderNotFound);
+        Order order = orders.findByIdForUpdate(orderId).orElseThrow(OrderService::orderNotFound);
         requireOwner(order, customerId);
         // Customers can cancel pending orders only.
         if (order.getStatus() != OrderStatus.PENDING) throw invalidTransition();
@@ -165,7 +233,7 @@ public class OrderService {
     public OrderDto updateStatus(long employeeId, long orderId, OrderStatus next) {
         if (next == OrderStatus.PENDING)
             throw BusinessException.invalid("VALIDATION_ERROR", "Không thể chuyển đơn về PENDING.");
-        Order order = orders.findById(orderId).orElseThrow(OrderService::orderNotFound);
+        Order order = orders.findByIdForUpdate(orderId).orElseThrow(OrderService::orderNotFound);
         if (!canMove(order, next)) throw invalidTransition();
         return OrderDto.fromEntity(moveTo(order, next, employeeId));
     }

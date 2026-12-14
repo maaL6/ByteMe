@@ -1,4 +1,4 @@
-# ADR-07 — Rate limiting hai lớp: API Gateway và backend
+# ADR-08 — Rate limiting hai lớp: API Gateway và backend
 
 Nhánh: `phase2/rate-limiting`. Flash Sale chưa nằm trong phạm vi nhánh này.
 
