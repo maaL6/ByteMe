@@ -1,0 +1,8 @@
+preserved_orders
+8
+Table	Non_unique	Key_name	Seq_in_index	Column_name	Collation	Cardinality	Sub_part	Packed	Null	Index_type	Comment	Index_comment	Visible	Expression
+orders	1	ix_orders_status_created_id	1	status	A	6	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_status_created_id	2	created_at	A	8	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_status_created_id	3	id	A	8	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_user_created	1	user_id	A	3	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_user_created	2	created_at	A	8	NULL	NULL		BTREE			YES	NULL

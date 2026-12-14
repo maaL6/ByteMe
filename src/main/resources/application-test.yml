@@ -1,4 +1,27 @@
 # Connection values are supplied by Testcontainers via DynamicPropertySource.
 spring:
+  cache:
+    type: none
+  datasource:
+    hikari:
+      # Test dọn/nạp dữ liệu bằng JdbcTemplate NGOÀI transaction, nên cần autocommit như mặc định.
+      # Ứng dụng chạy autocommit=false (ADR-05): mọi lệnh ghi của ứng dụng đi qua @Transactional.
+      auto-commit: true
   jpa:
     show-sql: false
+    properties:
+      hibernate.connection.provider_disables_autocommit: false
+
+# Test tích hợp gửi nhiều request từ cùng IP/tài khoản; rate limit có test riêng.
+auth:
+  register:
+    ip-limit: 1000000
+byteme:
+  rate-limit:
+    enabled: false
+  flash-sale:
+    messaging-enabled: false
+  notifications:
+    enabled: false
+  sales-report:
+    enabled: false

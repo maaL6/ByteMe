@@ -37,4 +37,8 @@ public class Food {
 
     @Column(nullable = false, length = 20)
     private String status;
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 }

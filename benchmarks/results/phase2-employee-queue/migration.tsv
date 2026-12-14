@@ -1,0 +1,11 @@
+Table	Op	Msg_type	Msg_text
+queue_bench.orders	analyze	status	OK
+preserved_orders
+50000
+Table	Non_unique	Key_name	Seq_in_index	Column_name	Collation	Cardinality	Sub_part	Packed	Null	Index_type	Comment	Index_comment	Visible	Expression
+orders	1	ix_orders_queue_created	1	created_at	A	48295	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_queue_created	2	id	A	49771	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_queue_created	3	status	A	49771	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_queue_created	4	order_type	A	49771	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_status_type	1	status	A	5	NULL	NULL		BTREE			YES	NULL
+orders	1	ix_orders_status_type	2	order_type	A	9	NULL	NULL		BTREE			YES	NULL

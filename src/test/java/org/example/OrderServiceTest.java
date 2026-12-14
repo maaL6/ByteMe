@@ -16,8 +16,11 @@ import org.example.dto.FoodDto;
 import org.example.service.FoodService;
 import org.example.dto.*;
 import org.example.entity.*;
+import org.example.repository.OrderReadRepository;
 import org.example.repository.OrderRepository;
+import org.example.repository.OrderItemWriteRepository;
 import org.example.service.OrderService;
+import org.example.service.OrderEventPublisher;
 import org.example.shared.api.Role;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -28,15 +31,23 @@ class OrderServiceTest {
     static final long CUSTOMER = 4;
     static final long EMPLOYEE = 2;
     OrderRepository orders;
+    OrderItemWriteRepository itemWrites;
     CartService carts;
     FoodService foods;
     OrderService service;
 
     @BeforeEach void setUp() {
         orders = mock(OrderRepository.class);
+        itemWrites = mock(OrderItemWriteRepository.class);
+        when(itemWrites.insertAndReload(any(), anyList())).thenAnswer(call -> {
+            Order saved = call.getArgument(0); saved.getItems().addAll(call.getArgument(1)); return saved;
+        });
         carts = mock(CartService.class);
         foods = mock(FoodService.class);
-        service = new OrderService(orders, carts, foods, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new OrderService(orders, itemWrites, mock(OrderReadRepository.class), carts, foods,
+                mock(OrderEventPublisher.class), Clock.fixed(NOW, ZoneOffset.UTC));
+        when(orders.cancelIf(anyLong(), any(), any(), any(), anySet())).thenReturn(1);
+        when(orders.findById(anyLong())).thenAnswer(call -> orders.findByIdForUpdate(call.getArgument(0)));
     }
 
     static CreateOrderRequest dineIn() {
@@ -68,13 +79,12 @@ class OrderServiceTest {
         assertEquals(code, assertThrows(BusinessException.class, action).code());
     }
 
-    @Test void checkoutUsesServerPricesInCartOrderAndClearsCartLast() {
+    @Test void checkoutUsesServerPricesInCartOrderAndReservesStockLast() {
         var cart = new LinkedHashMap<Long, Integer>();
         cart.put(5L, 1);
         cart.put(1L, 2);
         when(carts.getItemsForCheckout(4)).thenReturn(cart);
-        when(foods.reserveStock(1, 2)).thenReturn(food(1, "Phở", "65000.00"));
-        when(foods.reserveStock(5, 1)).thenReturn(food(5, "Trà", "25000.00"));
+        when(foods.reserveStock(cart)).thenReturn(Map.of(1L, food(1, "Phở", "65000.00"), 5L, food(5, "Trà", "25000.00")));
         when(orders.save(any())).thenAnswer(call -> {
             Order input = call.getArgument(0);
             input.setId(1010L);
@@ -95,10 +105,12 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("155000.00"), result.totalAmount());
         var sequence = inOrder(carts, foods, orders);
         sequence.verify(carts).getItemsForCheckout(4);
-        sequence.verify(foods).reserveStock(5, 1);
-        sequence.verify(foods).reserveStock(1, 2);
+        // Pha 2 (ADR-05): phần không tranh chấp (header đơn, dọn giỏ) chạy trước, trừ kho (giữ khóa
+        // hàng món tới commit) chạy cuối để vùng khóa ngắn nhất. Thứ tự mã món do FoodService bảo đảm.
         sequence.verify(orders).save(any());
         sequence.verify(carts).clearCart(4);
+        sequence.verify(foods).reserveStock(cart);
+        verifyNoInteractions(itemWrites);
     }
 
     @Test void missingCartIsEmptyCartAndDoesNotTouchFoodsOrOrders() {
@@ -125,7 +137,7 @@ class OrderServiceTest {
 
     @Test void deliveryKeepsTrimmedRecipientAndBlankNoteBecomesNull() {
         when(carts.getItemsForCheckout(4)).thenReturn(Map.of(1L, 1));
-        when(foods.reserveStock(1, 1)).thenReturn(food(1, "Phở", "65000.00"));
+        when(foods.reserveStock(Map.of(1L, 1))).thenReturn(Map.of(1L, food(1, "Phở", "65000.00")));
         when(orders.save(any())).thenAnswer(call -> call.getArgument(0));
         var result = service.create(CUSTOMER, new CreateOrderRequest(OrderType.DELIVERY, null, " Khách ",
                 " 0900000004 ", " Địa chỉ ", PaymentMethod.BANK_TRANSFER, "  "));
@@ -136,18 +148,21 @@ class OrderServiceTest {
         assertNull(result.note());
     }
 
-    @Test void emptyCartOrFoodFailureNeverSavesOrClears() {
+    @Test void emptyCartNeverSavesOrClearsAndFoodFailurePropagates() {
         when(carts.getItemsForCheckout(4)).thenReturn(new LinkedHashMap<>());
         assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
-        when(carts.getItemsForCheckout(4)).thenReturn(Map.of(1L, 2));
-        for (String code : List.of("INSUFFICIENT_STOCK", "FOOD_UNAVAILABLE")) {
-            doThrow(BusinessException.conflict(code, code)).when(foods).reserveStock(1, 2);
-            assertCode(code, () -> service.create(CUSTOMER, dineIn()));
-        }
-        doThrow(BusinessException.notFound("FOOD_NOT_FOUND", "missing")).when(foods).reserveStock(1, 2);
-        assertCode("FOOD_NOT_FOUND", () -> service.create(CUSTOMER, dineIn()));
         verifyNoInteractions(orders);
         verify(carts, never()).clearCart(anyLong());
+        // Lỗi kho ném ra sau khi đã chèn header/dọn giỏ; transaction rollback toàn bộ
+        // (kiểm trên MySQL thật ở OrderIntegrationTest.unavailableOrMissingFoodRollsBackEarlierReservations).
+        when(carts.getItemsForCheckout(4)).thenReturn(Map.of(1L, 2));
+        when(orders.save(any())).thenAnswer(call -> call.getArgument(0));
+        for (String code : List.of("INSUFFICIENT_STOCK", "FOOD_UNAVAILABLE")) {
+            doThrow(BusinessException.conflict(code, code)).when(foods).reserveStock(Map.of(1L, 2));
+            assertCode(code, () -> service.create(CUSTOMER, dineIn()));
+        }
+        doThrow(BusinessException.notFound("FOOD_NOT_FOUND", "missing")).when(foods).reserveStock(Map.of(1L, 2));
+        assertCode("FOOD_NOT_FOUND", () -> service.create(CUSTOMER, dineIn()));
     }
 
     @Test void customerListIsAlwaysScopedAndEmployeeDefaultsToActiveOrders() {
@@ -165,6 +180,7 @@ class OrderServiceTest {
         verify(orders).findPage(null, active, null, 0, 20);
         service.list(EMPLOYEE, Role.EMPLOYEE, OrderStatus.PENDING, OrderType.DINE_IN, 1, 5);
         verify(orders).findPage(null, List.of(OrderStatus.PENDING), OrderType.DINE_IN, 1, 5);
+        verify(orders).countByStatusAndOrderType(OrderStatus.PENDING, OrderType.DINE_IN);
         service.list(CUSTOMER, Role.CUSTOMER, OrderStatus.COMPLETED, OrderType.DELIVERY, 2, 100);
         verify(orders).findPage(4L, List.of(OrderStatus.COMPLETED), OrderType.DELIVERY, 2, 100);
 
@@ -176,7 +192,7 @@ class OrderServiceTest {
     }
 
     @Test void ownershipIsCheckedBeforeAnyMutation() {
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, OrderStatus.PENDING)));
+        when(orders.findByIdForUpdate(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, OrderStatus.PENDING)));
         assertCode("FORBIDDEN", () -> service.get(5, Role.CUSTOMER, 1001));
         assertCode("FORBIDDEN", () -> service.cancel(5, 1001));
         assertEquals(1001L, service.get(CUSTOMER, Role.CUSTOMER, 1001).id());
@@ -201,7 +217,7 @@ class OrderServiceTest {
                     if (next == OrderStatus.PENDING) continue;
                     var existing = order(type, current);
                     Long confirmedBefore = existing.getConfirmedBy();
-                    when(orders.findById(1001L)).thenReturn(Optional.of(existing));
+                    when(orders.findByIdForUpdate(1001L)).thenReturn(Optional.of(existing));
                     boolean allowed = (current == OrderStatus.PENDING && (next == OrderStatus.CONFIRMED || next == OrderStatus.CANCELLED))
                             || (current == OrderStatus.CONFIRMED && (next == OrderStatus.PROCESSING || next == OrderStatus.CANCELLED))
                             || (current == OrderStatus.PROCESSING && (next == OrderStatus.CANCELLED
@@ -228,33 +244,34 @@ class OrderServiceTest {
     }
 
     @Test void confirmIsPendingToConfirmedOnly() {
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.PENDING)));
+        when(orders.findByIdForUpdate(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.PENDING)));
         var confirmed = service.confirm(EMPLOYEE, 1001);
         assertEquals(OrderStatus.CONFIRMED, confirmed.status());
         assertEquals(2L, confirmed.confirmedBy());
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.CONFIRMED)));
+        when(orders.findByIdForUpdate(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.CONFIRMED)));
         assertCode("INVALID_ORDER_TRANSITION", () -> service.confirm(EMPLOYEE, 1001));
     }
 
-    @Test void customerCanOnlyCancelPendingAndStockIsRestoredOnceInItemOrder() {
+    @Test void customerCanOnlyCancelPendingAndStockIsRestoredOnceInFoodIdOrder() {
         var pending = order(OrderType.DELIVERY, OrderStatus.PENDING);
         pending.getItems().add(OrderItem.builder().order(pending).foodId(3L).foodName("Trà")
                 .unitPrice(new BigDecimal("25000.00")).quantity(1).build());
         pending.getItems().addFirst(OrderItem.builder().order(pending).foodId(7L).foodName("Chè")
                 .unitPrice(new BigDecimal("30000.00")).quantity(4).build());
-        when(orders.findById(1001L)).thenReturn(Optional.of(pending));
+        when(orders.findByIdForUpdate(1001L)).thenReturn(Optional.of(pending));
         var cancelled = service.cancel(CUSTOMER, 1001);
         assertEquals(OrderStatus.CANCELLED, cancelled.status());
         assertNull(cancelled.confirmedBy());
         assertEquals(NOW, cancelled.cancelledAt());
+        // Pha 2 (ADR-05): hoàn kho theo mã món tăng dần (cùng thứ tự khóa với checkout).
         var sequence = inOrder(foods);
-        sequence.verify(foods).releaseStock(7, 4);
         sequence.verify(foods).releaseStock(1, 2);
         sequence.verify(foods).releaseStock(3, 1);
+        sequence.verify(foods).releaseStock(7, 4);
 
         assertCode("INVALID_ORDER_TRANSITION", () -> service.cancel(CUSTOMER, 1001));
         for (var status : List.of(OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING, OrderStatus.COMPLETED)) {
-            when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, status)));
+            when(orders.findByIdForUpdate(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, status)));
             assertCode("INVALID_ORDER_TRANSITION", () -> service.cancel(CUSTOMER, 1001));
         }
         verify(foods, times(1)).releaseStock(1, 2);

@@ -1,5 +1,8 @@
 package org.example;
 
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -11,7 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
@@ -19,15 +24,21 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.example.dto.AddToCartRequest;
+import org.example.dto.FoodRequest;
+import org.example.dto.OrderPage;
 import org.example.dto.UpdateCartItemRequest;
 import org.example.service.CartService;
+import org.example.service.FoodService;
 import org.example.common.BusinessException;
 import org.example.dto.CreateOrderRequest;
 import org.example.entity.*;
 import org.example.service.OrderService;
+import org.example.repository.OrderItemWriteRepository;
 import org.example.shared.api.Role;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -35,6 +46,7 @@ import static org.example.OrderServiceTest.CUSTOMER;
 import static org.example.OrderServiceTest.EMPLOYEE;
 import static org.example.OrderServiceTest.assertCode;
 import static org.example.OrderServiceTest.dineIn;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -45,21 +57,31 @@ import static org.mockito.Mockito.*;
 class OrderIntegrationTest {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4")
             .withDatabaseName("order_integration").withInitScript("db/schema.sql");
+    @Container static final GenericContainer<?> REDIS = new GenericContainer<>("redis:7.4-alpine")
+            .withExposedPorts(6379);
 
     @DynamicPropertySource static void database(DynamicPropertyRegistry properties) {
         properties.add("spring.datasource.url", MYSQL::getJdbcUrl);
         properties.add("spring.datasource.username", MYSQL::getUsername);
         properties.add("spring.datasource.password", MYSQL::getPassword);
+        properties.add("spring.cache.type", () -> "redis");
+        properties.add("spring.data.redis.host", REDIS::getHost);
+        properties.add("spring.data.redis.port", () -> REDIS.getMappedPort(6379));
         TestAuthKeys.register(properties);
     }
 
     @Autowired JdbcTemplate db;
     @Autowired OrderService service;
+    @Autowired EntityManagerFactory entityManagerFactory;
+    @Autowired FoodService foods;
+    @Autowired CacheManager caches;
     @Autowired TransactionTemplate transactions;
     @MockitoSpyBean CartService carts;
+    @MockitoSpyBean OrderItemWriteRepository itemWrites;
 
     @BeforeEach void seed() {
-        for (String table : List.of("order_items", "orders", "cart_items", "carts", "foods", "categories", "users"))
+        caches.getCacheNames().forEach(name -> Objects.requireNonNull(caches.getCache(name)).invalidate());
+        for (String table : List.of("checkout_idempotency", "order_items", "orders", "cart_items", "carts", "foods", "categories", "users"))
             db.update("DELETE FROM " + table);
         new ResourceDatabasePopulator(new ClassPathResource("db/seed.sql"))
                 .execute(Objects.requireNonNull(db.getDataSource()));
@@ -67,6 +89,126 @@ class OrderIntegrationTest {
 
     private CartService cartTarget() {
         return AopTestUtils.getUltimateTargetObject(carts);
+    }
+
+    @Test void committedMenuWritesInvalidateListAndDetailCaches() {
+        var before = foods.getFoodById(1L);
+        var oldCategory = foods.getActiveFoods(before.categoryId());
+        long newCategory = before.categoryId() == 1L ? 2L : 1L;
+        foods.getActiveFoods(newCategory);
+        var all = foods.getActiveFoods(null);
+        assertInstanceOf(RedisCacheManager.class, caches);
+        assertEquals(oldCategory, Objects.requireNonNull(caches.getCache("menuLists").get(before.categoryId())).get());
+        assertEquals(before, Objects.requireNonNull(caches.getCache("menuDetails").get(1L)).get());
+        assertEquals(oldCategory, foods.getActiveFoods(before.categoryId()));
+        assertEquals(before, foods.getFoodById(1L));
+
+        var update = new FoodRequest(newCategory, "Món đổi danh mục", null, before.price(), null, null, null);
+        foods.updateFood(1L, update);
+        assertNull(caches.getCache("menuDetails").get(1L));
+        assertNull(caches.getCache("menuLists").get(before.categoryId()));
+        assertTrue(foods.getActiveFoods(before.categoryId()).stream().noneMatch(food -> food.id() == 1L));
+        assertTrue(foods.getActiveFoods(newCategory).stream().anyMatch(food -> food.id() == 1L));
+        assertEquals("Món đổi danh mục", foods.getFoodById(1L).name());
+
+        var created = foods.createFood(new FoodRequest(newCategory, "Món mới", null, before.price(), null, 1, null));
+        assertEquals(all.size() + 1, foods.getActiveFoods(null).size());
+        foods.getFoodById(created.id());
+        foods.deleteFood(created.id());
+        assertCode("FOOD_NOT_FOUND", () -> foods.getFoodById(created.id()));
+        assertTrue(foods.getActiveFoods(newCategory).stream().noneMatch(food -> food.id().equals(created.id())));
+    }
+
+    @Test void rolledBackMenuWriteDoesNotInvalidateCommittedCache() {
+        var before = foods.getFoodById(1L);
+        transactions.executeWithoutResult(tx -> {
+            foods.updateFood(1L, new FoodRequest(before.categoryId(), "Món rollback", null,
+                    before.price(), null, null, null));
+            tx.setRollbackOnly();
+        });
+        assertEquals(before, Objects.requireNonNull(caches.getCache("menuDetails").get(1L)).get());
+        assertEquals(before, foods.getFoodById(1L));
+    }
+
+    @Test void checkoutUsesDatabaseStockAndMenuRefreshesWhenCacheExpires() {
+        var before = foods.getFoodById(1L);
+        var order = service.create(CUSTOMER, dineIn());
+        int ordered = order.items().stream().filter(item -> item.foodId() == 1L).findFirst().orElseThrow().quantity();
+
+        assertEquals(before.stockQuantity() - ordered, stock(1));
+        await().atMost(Duration.ofSeconds(6)).untilAsserted(() ->
+                assertEquals(before.stockQuantity() - ordered, foods.getFoodById(1L).stockQuantity()));
+    }
+
+    @Test void cqrsMatchesBatchFetchingAcrossFiltersAndKeepsQueriesBounded() {
+        db.update("UPDATE orders SET created_at = '2026-10-01 03:01:00' WHERE id IN (1001, 1002)");
+        var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        try {
+            stats.clear();
+            var batch = orderSamples();
+            assertEquals(List.of(1002L, 1001L),
+                    batch.getFirst().content().stream().limit(2).map(order -> order.id()).toList());
+            assertTrue(batch.getLast().content().isEmpty());
+            assertTrue(batch.getLast().totalElements() > 0);
+
+            ReflectionTestUtils.setField(service, "cqrsEnabled", true);
+            stats.clear();
+            assertEquals(batch, orderSamples());
+            long expectedQueries = batch.stream().mapToInt(page -> page.content().isEmpty() ? 2 : 3).sum();
+            assertEquals(expectedQueries, stats.getPrepareStatementCount());
+        } finally {
+            ReflectionTestUtils.setField(service, "cqrsEnabled", false);
+            stats.setStatisticsEnabled(false);
+        }
+    }
+
+    @Test void employeeQueueCountsOnlyMatchingStatusesWithAndWithoutTypeFilter() {
+        db.update("UPDATE orders SET status = 'LEGACY' WHERE id = 1005");
+
+        var all = service.list(EMPLOYEE, Role.EMPLOYEE, null, null, 0, 2);
+        var delivery = service.list(EMPLOYEE, Role.EMPLOYEE, null, OrderType.DELIVERY, 0, 2);
+        var dineIn = service.list(EMPLOYEE, Role.EMPLOYEE, null, OrderType.DINE_IN, 1, 2);
+        var completed = service.list(EMPLOYEE, Role.EMPLOYEE, OrderStatus.COMPLETED, null, 0, 2);
+        assertEquals(List.of(1008L, 1001L), all.content().stream().map(order -> order.id()).toList());
+        assertEquals(5, all.totalElements());
+        assertEquals(3, delivery.totalElements());
+        assertTrue(dineIn.content().isEmpty());
+        assertEquals(2, dineIn.totalElements());
+        assertEquals(1, completed.totalElements());
+    }
+
+    @Test void employeeStatusCountsMatchDatabaseForEachTypeIncludingEmptyPages() {
+        for (var status : OrderStatus.values()) {
+            long expected = db.queryForObject("SELECT COUNT(*) FROM orders WHERE status = ?", Long.class, status.name());
+            assertEquals(expected, service.list(EMPLOYEE, Role.EMPLOYEE, status, null, 99, 2).totalElements());
+            for (var type : OrderType.values()) {
+                long filtered = db.queryForObject("SELECT COUNT(*) FROM orders WHERE status = ? AND order_type = ?",
+                        Long.class, status.name(), type.name());
+                assertEquals(filtered, service.list(EMPLOYEE, Role.EMPLOYEE, status, type, 99, 2).totalElements());
+            }
+        }
+    }
+
+    @Test void readCartFetchesItemsAndFoodInTwoStatements() {
+        var stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        stats.setStatisticsEnabled(true);
+        try {
+            stats.clear();
+            assertEquals(3, carts.getCart(CUSTOMER).items().size());
+            assertEquals(2, stats.getPrepareStatementCount());
+        } finally {
+            stats.setStatisticsEnabled(false);
+        }
+    }
+
+    private List<OrderPage> orderSamples() {
+        return List.of(
+                service.list(EMPLOYEE, Role.EMPLOYEE, null, null, 0, 20),
+                service.list(CUSTOMER, Role.CUSTOMER, null, null, 0, 20),
+                service.list(EMPLOYEE, Role.EMPLOYEE, OrderStatus.COMPLETED, OrderType.DELIVERY, 0, 1),
+                service.list(CUSTOMER, Role.CUSTOMER, null, OrderType.DINE_IN, 0, 1),
+                service.list(EMPLOYEE, Role.EMPLOYEE, null, null, 99, 20));
     }
 
     @Test void checkoutPersistsSnapshotsUpdatesStockAndClearsCart() {
@@ -87,6 +229,47 @@ class OrderIntegrationTest {
         assertEquals(order.items(), read.items());
         assertEquals(order.totalAmount(), read.totalAmount());
         assertEquals(order.createdAt(), read.createdAt());
+    }
+
+    @Test void checkoutPersistsTenItemsAndSameTransactionReadsThemInCartOrder() {
+        db.update("DELETE ci FROM cart_items ci JOIN carts c ON c.id=ci.cart_id WHERE c.user_id=?", CUSTOMER);
+        db.update("UPDATE foods SET stock_quantity=100 WHERE id BETWEEN 1 AND 10");
+        for (long id = 1; id <= 10; id++) carts.addToCart(CUSTOMER, new AddToCartRequest(id, 1));
+        transactions.executeWithoutResult(tx -> {
+            var created = service.create(CUSTOMER, dineIn());
+            assertEquals(10, created.items().size());
+            assertEquals(java.util.stream.LongStream.rangeClosed(1, 10).boxed().toList(),
+                    created.items().stream().map(item -> item.foodId()).toList());
+            assertEquals(created.items(), service.get(CUSTOMER, Role.CUSTOMER, created.id()).items());
+            assertEquals(10, db.queryForObject("SELECT COUNT(*) FROM order_items WHERE order_id=?", Integer.class, created.id()));
+        });
+        assertEquals(10, db.queryForObject("SELECT COUNT(*) FROM order_items WHERE order_id=(SELECT MAX(id) FROM orders)", Integer.class));
+    }
+
+    @Test void failureAfterBulkItemInsertRollsBackStockOrderAndCart() {
+        carts.addToCart(CUSTOMER, new AddToCartRequest(3L, 1));
+        int beforeStock = stock(1);
+        int beforeCart = db.queryForObject("SELECT COUNT(*) FROM cart_items WHERE cart_id=1", Integer.class);
+        doAnswer(call -> { call.callRealMethod(); throw new IllegalStateException("failure after insert"); })
+                .when(itemWrites).insertAndReload(any(), anyList());
+        assertThrows(RuntimeException.class, () -> service.create(CUSTOMER, dineIn()));
+        assertEquals(beforeStock, stock(1));
+        assertEquals(beforeCart, db.queryForObject("SELECT COUNT(*) FROM cart_items WHERE cart_id=1", Integer.class));
+        assertEquals(8, db.queryForObject("SELECT COUNT(*) FROM orders", Integer.class));
+        assertEquals(16, db.queryForObject("SELECT COUNT(*) FROM order_items", Integer.class));
+    }
+
+    @Test void checkoutPersistsMoreItemsThanOneBulkChunk() {
+        db.update("DELETE ci FROM cart_items ci JOIN carts c ON c.id=ci.cart_id WHERE c.user_id=?", CUSTOMER);
+        for (long id = 20001; id <= 20101; id++) {
+            db.update("INSERT INTO foods (id, category_id, name, price, stock_quantity, status) VALUES (?, 1, ?, 100, 10, 'ACTIVE')", id, "Bulk " + id);
+            db.update("INSERT INTO cart_items (cart_id, food_id, quantity) VALUES (1, ?, 1)", id);
+        }
+        var order = service.create(CUSTOMER, dineIn());
+        assertEquals(101, order.items().size());
+        assertEquals(20001L, order.items().getFirst().foodId());
+        assertEquals(20101L, order.items().getLast().foodId());
+        assertEquals(101, db.queryForObject("SELECT COUNT(*) FROM order_items WHERE order_id=?", Integer.class, order.id()));
     }
 
     @Test void timestampsAreStoredAsUtcWallClock() {

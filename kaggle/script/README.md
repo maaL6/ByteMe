@@ -10,7 +10,7 @@ kaggle/
 │   └── seed.sql         (bản sao src/main/resources/db/seed.sql)
 │
 └── script/              <--- Các kịch bản test & notebook
-    ├── byteme_kaggle_benchmark.ipynb  (Notebook: cài MySQL/Java/k6, chạy server, chạy k6, vẽ biểu đồ)
+    ├── byteme_kaggle_benchmark.ipynb  (Notebook: cài MySQL/Redis/Java/k6, chạy server, chạy k6, vẽ biểu đồ)
     └── README.md                      (File hướng dẫn này)
 ```
 

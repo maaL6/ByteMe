@@ -6,8 +6,11 @@ import java.math.BigDecimal;
 
 public record OrderItemDto(Long foodId, String foodName, BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
     public static OrderItemDto fromEntity(OrderItem item) {
-        // Line total = price times quantity.
-        return new OrderItemDto(item.getFoodId(), item.getFoodName(), item.getUnitPrice(), item.getQuantity(),
-                item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
+        return fromSnapshot(item.getFoodId(), item.getFoodName(), item.getUnitPrice(), item.getQuantity());
+    }
+
+    static OrderItemDto fromSnapshot(Long foodId, String foodName, BigDecimal unitPrice, int quantity) {
+        return new OrderItemDto(foodId, foodName, unitPrice, quantity,
+                unitPrice.multiply(BigDecimal.valueOf(quantity)));
     }
 }

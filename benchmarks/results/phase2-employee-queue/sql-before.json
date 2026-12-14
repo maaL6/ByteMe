@@ -1,0 +1,106 @@
+[
+  {
+    "case": "default-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING','CONFIRMED','PROCESSING','SHIPPING') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 59.952,
+    "samplesMs": [
+      88.632,
+      82.987,
+      59.952,
+      55.435,
+      54.993
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=5081 rows=20) (actual time=79.3..79.3 rows=20 loops=1)\n    -> Sort: o1_0.created_at DESC, o1_0.id DESC, limit input to 60 row(s) per chunk  (cost=5081 rows=49771) (actual time=79.3..79.3 rows=60 loops=1)\n        -> Filter: (o1_0.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=5081 rows=49771) (actual time=0.0345..68.9 rows=33333 loops=1)\n            -> Table scan on o1_0  (cost=5081 rows=49771) (actual time=0.0325..34.9 rows=50000 loops=1)"
+  },
+  {
+    "case": "default-count",
+    "sql": "select count(o1_0.id) from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')",
+    "medianMs": 52.008,
+    "samplesMs": [
+      52.008,
+      36.722,
+      55.183,
+      29.508,
+      56.979
+    ],
+    "plan": "-> Aggregate: count(o1_0.id)  (cost=10058 rows=1) (actual time=63.1..63.1 rows=1 loops=1)\n    -> Filter: (o1_0.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=5081 rows=49771) (actual time=0.242..61.4 rows=33333 loops=1)\n        -> Table scan on o1_0  (cost=5081 rows=49771) (actual time=0.239..19.9 rows=50000 loops=1)"
+  },
+  {
+    "case": "pending-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 0.981,
+    "samplesMs": [
+      0.96,
+      0.984,
+      0.954,
+      0.988,
+      0.981
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=1824 rows=20) (actual time=0.202..0.276 rows=20 loops=1)\n    -> Index lookup on o1_0 using ix_orders_status_created_id (status='PENDING') (reverse)  (cost=1824 rows=15116) (actual time=0.11..0.271 rows=60 loops=1)"
+  },
+  {
+    "case": "pending-count",
+    "sql": "select count(o1_0.id) from orders o1_0 where (null is null or o1_0.user_id=null) and (null is null or o1_0.order_type=null) and o1_0.status in ('PENDING')",
+    "medianMs": 14.678,
+    "samplesMs": [
+      18.685,
+      14.678,
+      10.571,
+      11.769,
+      19.06
+    ],
+    "plan": "-> Aggregate: count(o1_0.id)  (cost=3336 rows=1) (actual time=10.7..10.7 rows=1 loops=1)\n    -> Index lookup on o1_0 using ix_orders_status_created_id (status='PENDING')  (cost=1824 rows=15116) (actual time=0.892..10.4 rows=8334 loops=1)"
+  },
+  {
+    "case": "delivery-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and ('DELIVERY' is null or o1_0.order_type='DELIVERY') and o1_0.status in ('PENDING','CONFIRMED','PROCESSING','SHIPPING') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 71.7,
+    "samplesMs": [
+      87.722,
+      80.284,
+      70.069,
+      61.077,
+      71.7
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=5081 rows=20) (actual time=64.3..64.3 rows=20 loops=1)\n    -> Sort: o1_0.created_at DESC, o1_0.id DESC, limit input to 60 row(s) per chunk  (cost=5081 rows=49771) (actual time=64.3..64.3 rows=60 loops=1)\n        -> Filter: ((o1_0.order_type = 'DELIVERY') and (o1_0.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=5081 rows=49771) (actual time=0.0473..58.7 rows=16667 loops=1)\n            -> Table scan on o1_0  (cost=5081 rows=49771) (actual time=0.0434..32.5 rows=50000 loops=1)"
+  },
+  {
+    "case": "delivery-count",
+    "sql": "select count(o1_0.id) from orders o1_0 where (null is null or o1_0.user_id=null) and ('DELIVERY' is null or o1_0.order_type='DELIVERY') and o1_0.status in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')",
+    "medianMs": 28.589,
+    "samplesMs": [
+      47.585,
+      43.84,
+      28.589,
+      27.534,
+      27.909
+    ],
+    "plan": "-> Aggregate: count(o1_0.id)  (cost=5579 rows=1) (actual time=30.8..30.8 rows=1 loops=1)\n    -> Filter: ((o1_0.order_type = 'DELIVERY') and (o1_0.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING')))  (cost=5081 rows=4977) (actual time=0.151..30.2 rows=16667 loops=1)\n        -> Table scan on o1_0  (cost=5081 rows=49771) (actual time=0.148..10.3 rows=50000 loops=1)"
+  },
+  {
+    "case": "completed-dine-in-page",
+    "sql": "select o1_0.id,o1_0.cancelled_at,o1_0.completed_at,o1_0.confirmed_at,o1_0.confirmed_by,o1_0.created_at,o1_0.note,o1_0.order_type,o1_0.payment_method,o1_0.recipient_name,o1_0.shipping_address,o1_0.shipping_phone,o1_0.status,o1_0.table_number,o1_0.updated_at,o1_0.user_id from orders o1_0 where (null is null or o1_0.user_id=null) and ('DINE_IN' is null or o1_0.order_type='DINE_IN') and o1_0.status in ('COMPLETED') order by o1_0.created_at desc,o1_0.id desc limit 40,20",
+    "medianMs": 1.006,
+    "samplesMs": [
+      2.352,
+      1.011,
+      0.976,
+      1.006,
+      0.988
+    ],
+    "plan": "-> Limit/Offset: 20/40 row(s)  (cost=456 rows=20) (actual time=0.177..0.225 rows=20 loops=1)\n    -> Filter: (o1_0.order_type = 'DINE_IN')  (cost=456 rows=1435) (actual time=0.107..0.221 rows=60 loops=1)\n        -> Index lookup on o1_0 using ix_orders_status_created_id (status='COMPLETED') (reverse)  (cost=456 rows=14350) (actual time=0.106..0.205 rows=60 loops=1)"
+  },
+  {
+    "case": "completed-dine-in-count",
+    "sql": "select count(o1_0.id) from orders o1_0 where (null is null or o1_0.user_id=null) and ('DINE_IN' is null or o1_0.order_type='DINE_IN') and o1_0.status in ('COMPLETED')",
+    "medianMs": 23.738,
+    "samplesMs": [
+      13.076,
+      23.738,
+      26.075,
+      24.037,
+      12.973
+    ],
+    "plan": "-> Aggregate: count(o1_0.id)  (cost=600 rows=1) (actual time=27.1..27.1 rows=1 loops=1)\n    -> Filter: (o1_0.order_type = 'DINE_IN')  (cost=456 rows=1435) (actual time=1.8..26.7 rows=8333 loops=1)\n        -> Index lookup on o1_0 using ix_orders_status_created_id (status='COMPLETED')  (cost=456 rows=14350) (actual time=1.8..20.8 rows=8334 loops=1)"
+  }
+]

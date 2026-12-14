@@ -1,0 +1,33 @@
+Table	Op	Msg_type	Msg_text
+byteme_perf_n2.bench_orders_without_read_indexes	analyze	status	OK
+byteme_perf_n2.orders	analyze	status	OK
+EXPLAIN
+-> Limit: 20 row(s)  (cost=5436 rows=20) (actual time=58.1..58.1 rows=20 loops=1)
+    -> Sort: o.created_at DESC, o.id DESC, limit input to 20 row(s) per chunk  (cost=5436 rows=50193) (actual time=58.1..58.1 rows=20 loops=1)
+        -> Filter: (o.`status` = 'PENDING')  (cost=5436 rows=50193) (actual time=0.0455..54.7 rows=8334 loops=1)
+            -> Table scan on o  (cost=5436 rows=50193) (actual time=0.042..44.6 rows=50000 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=1824 rows=20) (actual time=0.1..0.116 rows=20 loops=1)
+    -> Index lookup on o using ix_orders_status_created_id (status='PENDING') (reverse)  (cost=1824 rows=15116) (actual time=0.0992..0.113 rows=20 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=5436 rows=20) (actual time=96.3..96.3 rows=20 loops=1)
+    -> Sort: o.created_at DESC, o.id DESC, limit input to 20 row(s) per chunk  (cost=5436 rows=50193) (actual time=96.3..96.3 rows=20 loops=1)
+        -> Filter: (o.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=5436 rows=50193) (actual time=0.0297..82.6 rows=33333 loops=1)
+            -> Table scan on o  (cost=5436 rows=50193) (actual time=0.0274..42 rows=50000 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=5081 rows=20) (actual time=70.5..70.5 rows=20 loops=1)
+    -> Sort: o.created_at DESC, o.id DESC, limit input to 20 row(s) per chunk  (cost=5081 rows=49771) (actual time=70.5..70.5 rows=20 loops=1)
+        -> Filter: (o.`status` in ('PENDING','CONFIRMED','PROCESSING','SHIPPING'))  (cost=5081 rows=49771) (actual time=0.0354..60.4 rows=33333 loops=1)
+            -> Table scan on o  (cost=5081 rows=49771) (actual time=0.0335..30.6 rows=50000 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=12.1 rows=11) (actual time=0.0921..0.0953 rows=11 loops=1)
+    -> Sort: o.created_at DESC, o.id DESC, limit input to 20 row(s) per chunk  (cost=12.1 rows=11) (actual time=0.0917..0.0941 rows=11 loops=1)
+        -> Index lookup on o using bench_orders_user_id (user_id=10001)  (cost=12.1 rows=11) (actual time=0.0313..0.0766 rows=11 loops=1)
+
+EXPLAIN
+-> Limit: 20 row(s)  (cost=3.85 rows=11) (actual time=0.0244..0.0675 rows=11 loops=1)
+    -> Index lookup on o using ix_orders_user_created (user_id=10001) (reverse)  (cost=3.85 rows=11) (actual time=0.0237..0.0659 rows=11 loops=1)
