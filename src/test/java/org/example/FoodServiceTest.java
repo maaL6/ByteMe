@@ -118,13 +118,16 @@ class FoodServiceTest {
 
     @Test void reserveStockChecksAndDecrements() {
         var food = food(1, 5, "ACTIVE");
-        when(foods.findById(1L)).thenReturn(Optional.of(food));
+        var updatedFood = food(1, 0, "ACTIVE");
+        when(foods.findById(1L)).thenReturn(Optional.of(food), Optional.of(updatedFood));
+        when(foods.reserveStock(1L, 5)).thenReturn(1);
         var snapshot = service.reserveStock(1, 5);
-        assertEquals(0, food.getStockQuantity());
+        assertEquals(0, snapshot.stockQuantity());
         assertEquals("Phở", snapshot.name());
         assertEquals(new BigDecimal("40000.00"), snapshot.price());
         assertError(BusinessException.Type.CONFLICT, "INSUFFICIENT_STOCK", () -> service.reserveStock(1, 1));
-        assertEquals(0, food.getStockQuantity());
+        verify(foods).reserveStock(1L, 5);
+        verify(foods, times(3)).findById(1L);
 
         when(foods.findById(2L)).thenReturn(Optional.of(food(2, 5, "INACTIVE")));
         assertError(BusinessException.Type.CONFLICT, "FOOD_UNAVAILABLE", () -> service.reserveStock(2, 1));
@@ -143,8 +146,9 @@ class FoodServiceTest {
     @Test void releaseStockRestoresEvenForInactiveFood() {
         var food = food(2, 1, "INACTIVE");
         when(foods.findById(2L)).thenReturn(Optional.of(food));
+        when(foods.releaseStock(2L, 3)).thenReturn(1);
         service.releaseStock(2, 3);
-        assertEquals(4, food.getStockQuantity());
+        verify(foods).releaseStock(2L, 3);
         assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.releaseStock(3, 1));
     }
 }

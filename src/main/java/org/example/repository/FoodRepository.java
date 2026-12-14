@@ -2,11 +2,22 @@ package org.example.repository;
 
 import org.example.entity.Food;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
 public interface FoodRepository extends JpaRepository<Food, Long> {
+    @Modifying(clearAutomatically = true)
+    @Query("update Food f set f.stockQuantity = f.stockQuantity - :quantity "
+            + "where f.id = :id and f.stockQuantity >= :quantity")
+    int reserveStock(@Param("id") Long id, @Param("quantity") Integer quantity);
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update Food f set f.stockQuantity = f.stockQuantity + :quantity where f.id = :id")
+    int releaseStock(@Param("id") Long id, @Param("quantity") Integer quantity);
+
     @Query("""
             select f from Food f
             where f.status = 'ACTIVE' and (:categoryId is null or f.categoryId = :categoryId)

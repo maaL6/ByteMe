@@ -117,17 +117,17 @@ public class FoodService {
     public FoodDto reserveStock(long id, int quantity) {
         Food food = findFood(id);
         requireActive(food);
-        if (food.getStockQuantity() < quantity) {
+        if (foodRepository.reserveStock(id, quantity) == 0) {
             throw BusinessException.conflict("INSUFFICIENT_STOCK", "Món \"" + food.getName() + "\" không đủ tồn kho.");
         }
-        food.setStockQuantity(food.getStockQuantity() - quantity);
-        return FoodDto.fromEntity(food);
+        Food updatedFood = findFood(id);
+        return FoodDto.fromEntity(updatedFood);
     }
 
     @Transactional
     public void releaseStock(long id, int quantity) {
-        Food food = findFood(id);
-        food.setStockQuantity(food.getStockQuantity() + quantity);
+        findFood(id);
+        foodRepository.releaseStock(id, quantity);
     }
 
     private Food findFood(long id) {
