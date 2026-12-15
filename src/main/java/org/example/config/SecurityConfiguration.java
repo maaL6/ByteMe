@@ -72,7 +72,7 @@ public class SecurityConfiguration {
                                 "/v3/api-docs/swagger-config").permitAll();
                     } else {
                         auth.requestMatchers("/openapi.yaml", "/swagger-ui.html", "/swagger-ui/**",
-                                "/v3/api-docs/swagger-config").hasRole("ADMIN");
+                                "/v3/api-docs", "/v3/api-docs/**").hasRole("ADMIN");
                     }
                     auth.requestMatchers(HttpMethod.GET, "/api/foods", "/api/foods/**").permitAll()
                             .requestMatchers(HttpMethod.POST, "/api/foods").hasRole("ADMIN")
