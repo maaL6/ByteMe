@@ -33,8 +33,15 @@ public class SecurityConfiguration {
     private static final RequestMatcher SWAGGER_UI_MATCHER = SecurityConfiguration::isSwaggerUiRequest;
 
     private static boolean isSwaggerUiRequest(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return path != null && ("/swagger-ui.html".equals(path) || path.startsWith("/swagger-ui/"));
+        String uri = request.getRequestURI();
+        if (uri == null) {
+            return false;
+        }
+        String contextPath = request.getContextPath();
+        String path = (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath))
+                ? uri.substring(contextPath.length())
+                : uri;
+        return "/swagger-ui.html".equals(path) || path.startsWith("/swagger-ui/");
     }
 
     @Bean
