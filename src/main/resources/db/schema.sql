@@ -2,6 +2,9 @@
 -- Initializes missing tables; existing tables are not automatically upgraded.
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;
 SET time_zone = '+00:00';
+-- FULLTEXT ngram: tắt stopword tiếng Anh khi tạo index, nếu không mọi bigram chứa 'a' hoặc 'i'
+-- (ví dụ "ha", "ay" trong "chay") bị loại khỏi index. Chỉ ảnh hưởng phiên chạy script này.
+SET SESSION innodb_ft_enable_stopword = OFF;
 
 CREATE TABLE IF NOT EXISTS `users` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
@@ -54,6 +57,11 @@ CREATE TABLE IF NOT EXISTS `foods` (
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),
     CONSTRAINT `uq_foods_name` UNIQUE (`name`),
+    -- Menu khách theo danh mục (FoodRepository.findActive), đọc sẵn theo id; cũng là index cho FK category_id.
+    -- status không đứng đầu vì hầu hết món đều ACTIVE, index theo status không lọc được gì.
+    KEY `idx_foods_category_status` (`category_id`, `status`, `id`),
+    -- Tìm kiếm món: ngram 2 ký tự bắt được từ ngắn tiếng Việt như "gà", "bò".
+    FULLTEXT KEY `idx_foods_search` (`name`, `description`) WITH PARSER ngram,
     CONSTRAINT `fk_foods_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
 
@@ -98,6 +106,10 @@ CREATE TABLE IF NOT EXISTS `orders` (
     `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),
+    -- Danh sách đơn của khách, mới nhất trước; cũng là index cho khóa ngoại user_id.
+    KEY `idx_orders_user_created` (`user_id`, `created_at`, `id`),
+    -- Hàng chờ của nhân viên lọc theo status, mới nhất trước.
+    KEY `idx_orders_status_created` (`status`, `created_at`, `id`),
     CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT `fk_orders_confirmed_by` FOREIGN KEY (`confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
