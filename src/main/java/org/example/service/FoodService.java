@@ -47,7 +47,7 @@ public class FoodService {
         }
 
         if (categoryId != null) requireCategory(categoryId);
-        return foodRepository.searchActive(escapeLike(keyword.trim()), categoryId).stream()
+        return foodRepository.searchActive(keyword.trim(), categoryId).stream()
                 .map(FoodDto::fromEntity).toList();
     }
 
@@ -152,9 +152,5 @@ public class FoodService {
 
     private static BusinessException duplicateName() {
         return BusinessException.conflict("FOOD_NAME_CONFLICT", "Tên món ăn đã tồn tại trong thực đơn.");
-    }
-
-    private static String escapeLike(String keyword) {
-        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }
