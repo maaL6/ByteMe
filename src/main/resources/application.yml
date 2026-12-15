@@ -9,6 +9,11 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       connection-init-sql: SET time_zone = '+00:00'
+      # Pool cố định (min = max) để không mở thêm kết nối giữa lúc tải cao. Mặc định 10 như Hikari;
+      # đổi bằng DB_POOL_SIZE khi đo 10 / 16 / 20 kết nối mà không cần build lại.
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+      minimum-idle: ${DB_POOL_SIZE:10}
+      connection-timeout: ${DB_POOL_TIMEOUT_MS:30000}
   jackson:
     deserialization:
       # Enum phải gửi bằng tên (DINE_IN, CASH...); 0 hoặc "0" trả 400 thay vì bị hiểu là ordinal.
