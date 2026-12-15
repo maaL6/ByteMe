@@ -42,6 +42,9 @@ def measure(version, sql):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
+    for version in ("before", "after"):
+        # MySQL cập nhật thống kê ở luồng nền, nên ngay sau khi nạp dữ liệu kế hoạch có thể chưa đúng.
+        run(version, "ANALYZE TABLE foods, orders")
     print("| Truy vấn | Trước: type / key / rows ước tính | Sau: type / key / rows ước tính | Trước (ms) | Sau (ms) |")
     print("|---|---|---|---:|---:|")
     for (name, before_sql), (_, after_sql) in zip(build_queries("before"), build_queries("after"), strict=True):
