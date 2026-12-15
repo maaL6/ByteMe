@@ -198,6 +198,7 @@ Client không gửi danh sách món hay đơn giá; hệ thống tự đọc t�
 
 - **Đo tải & Báo cáo bảo mật:**
   - Kịch bản k6 trên Kaggle CPU: [kaggle/results/phase1-baseline/README.md](kaggle/results/phase1-baseline/README.md).
+  - Phép đo trước và sau cải tiến pha 2: [hướng dẫn chạy](kaggle/script/PHASE2.md) và [bảng đánh giá](docs/phase2-evaluation.md).
   - Đánh giá OWASP ZAP & kiểm tra phân quyền BOLA: [docs/security-report.md](docs/security-report.md).
 
 ---
