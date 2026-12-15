@@ -4,7 +4,8 @@ SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;
 SET time_zone = '+00:00';
 -- Tắt stopword khi tạo index FULLTEXT. Khác parser mặc định (so cả từ), parser ngram bỏ mọi cụm 2 ký tự
 -- CÓ CHỨA một stopword; danh sách mặc định có 'a' và 'i' nên tìm "an" không ra món nào.
--- Chỉ ảnh hưởng phiên chạy script này.
+-- Chỉ ảnh hưởng phiên chạy script này. Lệnh dựng lại bảng foods (ALTER, OPTIMIZE) tạo lại index theo phiên chạy nó,
+-- nên MySQL server cũng cần chạy với --innodb-ft-enable-stopword=OFF như trong compose.yaml.
 SET SESSION innodb_ft_enable_stopword = OFF;
 
 CREATE TABLE IF NOT EXISTS `users` (
@@ -110,8 +111,10 @@ CREATE TABLE IF NOT EXISTS `orders` (
     -- Danh sách đơn của khách, mới nhất trước; cũng là index cho khóa ngoại user_id.
     -- InnoDB tự nối khóa chính vào cuối index phụ, nên không cần ghi thêm id.
     KEY `idx_orders_user_created` (`user_id`, `created_at`),
-    -- Hàng chờ của nhân viên lọc theo status, mới nhất trước.
+    -- Nhân viên lọc một status, và câu đếm hàng chờ.
     KEY `idx_orders_status_created` (`status`, `created_at`),
+    -- Trang đầu của nhân viên khi lọc nhiều status: đọc ngược từ đơn mới nhất, không phải sắp xếp cả hàng chờ.
+    KEY `idx_orders_created` (`created_at`),
     CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT `fk_orders_confirmed_by` FOREIGN KEY (`confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

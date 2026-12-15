@@ -32,4 +32,10 @@ SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.statistics
 PREPARE upgrade_statement FROM @ddl;
 EXECUTE upgrade_statement;
 
+SET @ddl = IF(EXISTS(SELECT 1 FROM information_schema.statistics
+        WHERE table_schema = DATABASE() AND table_name = 'orders' AND index_name = 'idx_orders_created'),
+    'DO 0', 'ALTER TABLE `orders` ADD KEY `idx_orders_created` (`created_at`)');
+PREPARE upgrade_statement FROM @ddl;
+EXECUTE upgrade_statement;
+
 DEALLOCATE PREPARE upgrade_statement;

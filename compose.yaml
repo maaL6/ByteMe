@@ -1,6 +1,8 @@
 services:
   mysql:
     image: mysql:8.4
+    # Giữ index tìm kiếm món đầy đủ khi bảng foods bị dựng lại (ALTER, OPTIMIZE), xem schema.sql.
+    command: --innodb-ft-enable-stopword=OFF
     environment:
       MYSQL_DATABASE: ${DB_NAME:-starter}
       MYSQL_USER: ${DB_USERNAME:-starter}

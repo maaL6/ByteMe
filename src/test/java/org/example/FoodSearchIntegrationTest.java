@@ -10,6 +10,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -84,6 +85,18 @@ class FoodSearchIntegrationTest {
         assertEquals("idx_foods_search", plan.getFirst().get("key"), plan.toString());
     }
 
+    @Test void searchStaysCompleteAfterTheFoodsTableIsRebuilt() {
+        // Mật khẩu root của Testcontainers trùng mật khẩu user. Biến GLOBAL thay cho cờ của server trong compose.yaml.
+        var root = new JdbcTemplate(new DriverManagerDataSource(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword()));
+        root.execute("SET GLOBAL innodb_ft_enable_stopword = OFF");
+        try {
+            root.execute("ALTER TABLE foods FORCE"); // mỗi lệnh mở kết nối mới, nên nhận giá trị GLOBAL
+        } finally {
+            root.execute("SET GLOBAL innodb_ft_enable_stopword = ON");
+        }
+        fulltextSearchReturnsExactlyTheLegacyLikeResults();
+    }
+
     @Test void performanceIndexesExist() {
         var indexes = db.queryForList("""
                 SELECT table_name AS t, index_name AS i, GROUP_CONCAT(column_name ORDER BY seq_in_index) AS c
@@ -93,6 +106,7 @@ class FoodSearchIntegrationTest {
         assertEquals(List.of(
                 Map.of("t", "foods", "i", "idx_foods_category_status", "c", "category_id,status"),
                 Map.of("t", "foods", "i", "idx_foods_search", "c", "name,description"),
+                Map.of("t", "orders", "i", "idx_orders_created", "c", "created_at"),
                 Map.of("t", "orders", "i", "idx_orders_status_created", "c", "status,created_at"),
                 Map.of("t", "orders", "i", "idx_orders_user_created", "c", "user_id,created_at")),
                 indexes.stream().map(row -> Map.of("t", row.get("t"), "i", row.get("i"), "c", row.get("c"))).toList());
