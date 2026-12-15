@@ -68,7 +68,7 @@ class OrderServiceTest {
         assertEquals(code, assertThrows(BusinessException.class, action).code());
     }
 
-    @Test void checkoutUsesServerPricesInCartOrderAndClearsCartLast() {
+    @Test void checkoutReservesByFoodIdAndUsesServerPricesAndClearsCartLast() {
         var cart = new LinkedHashMap<Long, Integer>();
         cart.put(5L, 1);
         cart.put(1L, 2);
@@ -89,14 +89,14 @@ class OrderServiceTest {
         assertEquals("B05", result.tableNumber());
         assertEquals("Ít cay", result.note());
         assertEquals(NOW, result.createdAt());
-        assertEquals(List.of(5L, 1L), result.items().stream().map(OrderItemDto::foodId).toList());
-        assertEquals("Phở", result.items().get(1).foodName());
-        assertEquals(new BigDecimal("130000.00"), result.items().get(1).lineTotal());
+        assertEquals(List.of(1L, 5L), result.items().stream().map(OrderItemDto::foodId).toList());
+        assertEquals("Phở", result.items().get(0).foodName());
+        assertEquals(new BigDecimal("130000.00"), result.items().get(0).lineTotal());
         assertEquals(new BigDecimal("155000.00"), result.totalAmount());
         var sequence = inOrder(carts, foods, orders);
         sequence.verify(carts).getItemsForCheckout(4);
-        sequence.verify(foods).reserveStock(5, 1);
         sequence.verify(foods).reserveStock(1, 2);
+        sequence.verify(foods).reserveStock(5, 1);
         sequence.verify(orders).save(any());
         sequence.verify(carts).clearCart(4);
     }
@@ -177,6 +177,7 @@ class OrderServiceTest {
 
     @Test void ownershipIsCheckedBeforeAnyMutation() {
         when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, OrderStatus.PENDING)));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, OrderStatus.PENDING)));
         assertCode("FORBIDDEN", () -> service.get(5, Role.CUSTOMER, 1001));
         assertCode("FORBIDDEN", () -> service.cancel(5, 1001));
         assertEquals(1001L, service.get(CUSTOMER, Role.CUSTOMER, 1001).id());
@@ -201,7 +202,7 @@ class OrderServiceTest {
                     if (next == OrderStatus.PENDING) continue;
                     var existing = order(type, current);
                     Long confirmedBefore = existing.getConfirmedBy();
-                    when(orders.findById(1001L)).thenReturn(Optional.of(existing));
+                    when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(existing));
                     boolean allowed = (current == OrderStatus.PENDING && (next == OrderStatus.CONFIRMED || next == OrderStatus.CANCELLED))
                             || (current == OrderStatus.CONFIRMED && (next == OrderStatus.PROCESSING || next == OrderStatus.CANCELLED))
                             || (current == OrderStatus.PROCESSING && (next == OrderStatus.CANCELLED
@@ -228,11 +229,11 @@ class OrderServiceTest {
     }
 
     @Test void confirmIsPendingToConfirmedOnly() {
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.PENDING)));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.PENDING)));
         var confirmed = service.confirm(EMPLOYEE, 1001);
         assertEquals(OrderStatus.CONFIRMED, confirmed.status());
         assertEquals(2L, confirmed.confirmedBy());
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.CONFIRMED)));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.CONFIRMED)));
         assertCode("INVALID_ORDER_TRANSITION", () -> service.confirm(EMPLOYEE, 1001));
     }
 
@@ -242,7 +243,7 @@ class OrderServiceTest {
                 .unitPrice(new BigDecimal("25000.00")).quantity(1).build());
         pending.getItems().addFirst(OrderItem.builder().order(pending).foodId(7L).foodName("Chè")
                 .unitPrice(new BigDecimal("30000.00")).quantity(4).build());
-        when(orders.findById(1001L)).thenReturn(Optional.of(pending));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(pending));
         var cancelled = service.cancel(CUSTOMER, 1001);
         assertEquals(OrderStatus.CANCELLED, cancelled.status());
         assertNull(cancelled.confirmedBy());
@@ -254,7 +255,7 @@ class OrderServiceTest {
 
         assertCode("INVALID_ORDER_TRANSITION", () -> service.cancel(CUSTOMER, 1001));
         for (var status : List.of(OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING, OrderStatus.COMPLETED)) {
-            when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, status)));
+            when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, status)));
             assertCode("INVALID_ORDER_TRANSITION", () -> service.cancel(CUSTOMER, 1001));
         }
         verify(foods, times(1)).releaseStock(1, 2);
