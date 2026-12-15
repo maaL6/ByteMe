@@ -7,6 +7,8 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +58,7 @@ class OrderIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired OrderService service;
     @Autowired TransactionTemplate transactions;
+    @Autowired EntityManagerFactory entityManagerFactory;
     @MockitoSpyBean CartService carts;
 
     @BeforeEach void seed() {
@@ -159,6 +162,16 @@ class OrderIntegrationTest {
         assertNotNull(service.updateStatus(EMPLOYEE, 1008, OrderStatus.COMPLETED).completedAt());
         assertEquals("COMPLETED", db.queryForObject("SELECT status FROM orders WHERE id = 1008", String.class));
         assertEquals(2L, db.queryForObject("SELECT confirmed_by FROM orders WHERE id = 1008", Long.class));
+    }
+
+    @Test void orderListLoadsItemsOfTheWholePageInOneQuery() {
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        var all = service.list(EMPLOYEE, Role.ADMIN, null, null, 0, 20);
+        assertEquals(8, all.content().size());
+        assertTrue(all.content().stream().allMatch(order -> !order.items().isEmpty()));
+        // Trang đơn + một câu IN (...) nạp items của cả trang + câu đếm, không phụ thuộc số đơn.
+        assertEquals(3, statistics.getPrepareStatementCount());
     }
 
     @Test void employeeCancellationKeepsConfirmationAndRollsBackIfSavingFails() {

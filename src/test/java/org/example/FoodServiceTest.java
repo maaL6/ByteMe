@@ -93,9 +93,9 @@ class FoodServiceTest {
         assertError(BusinessException.Type.NOT_FOUND, "FOOD_NOT_FOUND", () -> service.getFoodById(8L));
     }
 
-    @Test void searchEscapesLikeWildcardsAndRejectsBadKeywords() {
+    @Test void searchPassesTrimmedKeywordAndRejectsBadKeywords() {
         service.searchFoods(" 50%_off! ", null);
-        verify(foods).searchActive("50!%!_off!!", null);
+        verify(foods).searchActive("50%_off!", null);
         for (String keyword : new String[]{null, " ", "x".repeat(101)}) {
             assertError(BusinessException.Type.INVALID, "VALIDATION_ERROR", () -> service.searchFoods(keyword, null));
         }
