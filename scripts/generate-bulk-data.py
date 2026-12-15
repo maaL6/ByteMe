@@ -16,7 +16,9 @@ from datetime import datetime, timedelta
 
 HASH = "$2b$10$G62Lilvg88zuj9uaBhyVS.6353AW89LP/D3PEnYridbRObApk.MfW"  # ByteMeDemo!2026, như seed
 BASE_ID = 100_001
-START = datetime(2025, 12, 1)
+# Bắt đầu cùng lúc với danh mục và nhân viên của seed, để không có đơn nào cũ hơn dữ liệu nó tham chiếu.
+START = datetime(2026, 9, 1)
+END = START + timedelta(days=90)
 EMPLOYEE_ID = 2
 BATCH = 1000
 
@@ -49,6 +51,10 @@ def q(value):
     if isinstance(value, datetime):
         return "'" + value.strftime("%Y-%m-%d %H:%M:%S") + "'"
     return "'" + str(value).replace("\\", "\\\\").replace("'", "''") + "'"
+
+
+def random_time(rnd, start):
+    return start + timedelta(seconds=rnd.randint(0, int((END - start).total_seconds())))
 
 
 def insert(out, table, columns, rows):
@@ -84,16 +90,15 @@ def main():
         description = ", ".join(rnd.sample(PHRASES, 3)).capitalize() + "."
         price = rnd.randrange(15, 150) * 1000
         status = "ACTIVE" if rnd.random() < 0.9 else "INACTIVE"
-        created = START + timedelta(days=rnd.randint(0, 30))
         foods.append((food_id, category, name, description, f"{price}.00", None, rnd.randint(0, 500), status,
-                      created, created))
+                      START, START))
     insert(out, "foods", ["id", "category_id", "name", "description", "price", "image_url", "stock_quantity",
                           "status", "created_at", "updated_at"], foods)
 
-    users = []
+    users, joined = [], {}
     for i in range(args.users):
         user_id = BASE_ID + i
-        created = START + timedelta(minutes=rnd.randint(0, 60 * 24 * 365))
+        created = joined[user_id] = random_time(rnd, START)
         users.append((user_id, f"{rnd.choice(LAST)} {rnd.choice(MIDDLE)} {rnd.choice(FIRST)}",
                       f"bulk{user_id}@byteme.example", f"09{user_id:08d}", HASH, "CUSTOMER", "ACTIVE",
                       created, created))
@@ -112,7 +117,7 @@ def main():
         order_id = BASE_ID + i
         user_id = BASE_ID + rnd.randrange(args.users)
         status = rnd.choice(STATUSES)
-        created = START + timedelta(seconds=rnd.randint(0, 365 * 24 * 3600))
+        created = random_time(rnd, joined[user_id])  # đơn chỉ có sau khi khách tạo tài khoản
         dine_in = rnd.random() < 0.5
         updated = created + timedelta(minutes=rnd.randint(1, 120)) if status != "PENDING" else created
         confirmed = status not in ("PENDING",) and not (status == "CANCELLED" and rnd.random() < 0.5)

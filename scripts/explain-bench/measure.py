@@ -4,38 +4,51 @@ In bảng Markdown: kiểu truy cập, index, số dòng ước tính và trung 
 Mỗi container chạy mysql:8.4 (mật khẩu root và database đều là bench) với schema.sql cũ hoặc mới,
 rồi nạp seed.sql và dữ liệu từ scripts/generate-bulk-data.py.
 """
-import os, re, subprocess, statistics, sys
-sys.stdout.reconfigure(encoding="utf-8")
-HERE = os.path.dirname(os.path.abspath(__file__))
-def queries(v):
-    out = subprocess.run([sys.executable, os.path.join(HERE, "queries.py"), v], capture_output=True, text=True, encoding="utf-8",
-                         env={**os.environ, "PYTHONIOENCODING": "utf-8"}).stdout
-    lines = out.splitlines()
-    res = []
-    for i, l in enumerate(lines):
-        if l.startswith("SELECT '=== "):
-            name = l[len("SELECT '=== "):l.index("' AS q")]
-            res.append((name, lines[i + 1][:-1]))
-    return res
-def run(v, sql):
-    r = subprocess.run(["docker", "exec", "-i", f"byteme-bench-{v}", "mysql", "-uroot", "-pbench", "bench", "-N", "-B"],
-                       input="SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;\n" + sql, capture_output=True, text=True, encoding="utf-8")
-    if r.returncode: raise SystemExit(r.stderr)
-    return r.stdout
-rows = {}
-for v in ["before", "after"]:
-    for name, sql in queries(v):
-        run(v, sql + ";")
-        plan = run(v, "EXPLAIN FORMAT=TRADITIONAL " + sql + ";").split("\n")[0].split("\t")
-        typ, key, nrows, extra = plan[4], plan[6], plan[9], plan[11]
-        times = []
-        for _ in range(9):
-            a = run(v, "EXPLAIN ANALYZE " + sql + ";")
-            times.append(float(re.search(r"actual time=[\d.e+-]+\.\.([\d.e+-]+)", a).group(1)))
-        rows.setdefault(name, {})[v] = (typ, key, nrows, extra, statistics.median(times))
-print("| Truy vấn | Trước: type / key / rows ước tính | Sau: type / key / rows ước tính | Trước (ms) | Sau (ms) |")
-print("|---|---|---|---:|---:|")
-for name, r in rows.items():
-    b, a = r["before"], r["after"]
-    f = lambda x: f"`{x[0]}` / `{x[1]}` / {x[2]}" + (" (filesort)" if "filesort" in x[3] else "")
-    print(f"| {name} | {f(b)} | {f(a)} | {b[4]:.2f} | {a[4]:.2f} |")
+import re
+import statistics
+import subprocess
+import sys
+
+from queries import build_queries
+
+RUNS = 9
+
+
+def run(version, sql):
+    result = subprocess.run(
+        ["docker", "exec", "-i", f"byteme-bench-{version}", "mysql", "-uroot", "-pbench", "bench", "-N", "-B"],
+        input=f"SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;\n{sql};\n",
+        capture_output=True, text=True, encoding="utf-8")
+    if result.returncode:
+        raise SystemExit(f"Lỗi khi chạy trên byteme-bench-{version}:\n{result.stderr}\n{sql}")
+    return result.stdout
+
+
+def root_time(analyze):
+    match = re.search(r"actual time=[\d.e+-]+\.\.([\d.e+-]+)", analyze)
+    if not match:
+        raise SystemExit(f"Không đọc được thời gian từ EXPLAIN ANALYZE:\n{analyze}")
+    return float(match.group(1))
+
+
+def measure(version, sql):
+    run(version, sql)  # làm nóng buffer pool
+    plan = run(version, "EXPLAIN FORMAT=TRADITIONAL " + sql).splitlines()[0].split("\t")
+    access, key, rows, extra = plan[4], plan[6], plan[9], plan[11]
+    milliseconds = statistics.median(root_time(run(version, "EXPLAIN ANALYZE " + sql)) for _ in range(RUNS))
+    summary = f"`{access}` / `{key}` / {rows}" + (" (filesort)" if "filesort" in extra else "")
+    return summary, milliseconds
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    print("| Truy vấn | Trước: type / key / rows ước tính | Sau: type / key / rows ước tính | Trước (ms) | Sau (ms) |")
+    print("|---|---|---|---:|---:|")
+    for (name, before_sql), (_, after_sql) in zip(build_queries("before"), build_queries("after"), strict=True):
+        before, before_ms = measure("before", before_sql)
+        after, after_ms = measure("after", after_sql)
+        print(f"| {name} | {before} | {after} | {before_ms:.2f} | {after_ms:.2f} |")
+
+
+if __name__ == "__main__":
+    main()
