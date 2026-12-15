@@ -24,11 +24,9 @@ class BCryptConcurrencyTest {
 
         try (var pool = Executors.newFixedThreadPool(callers)) {
             var monitor = Executors.newSingleThreadScheduledExecutor();
-            var sampler = monitor.scheduleAtFixedRate(() -> {
-                int current = hasher.activeCount();
-                assertTrue(current <= limit, "activeCount vượt quá giới hạn: " + current);
-                maxObserved.accumulateAndGet(current, Math::max);
-            }, 0, 1, TimeUnit.MILLISECONDS);
+            var sampler = monitor.scheduleAtFixedRate(
+                    () -> maxObserved.accumulateAndGet(hasher.activeCount(), Math::max),
+                    0, 1, TimeUnit.MILLISECONDS);
 
             try {
                 var futures = new ArrayList<Future<Boolean>>();
@@ -48,34 +46,39 @@ class BCryptConcurrencyTest {
             }
         }
         assertEquals(0, hasher.activeCount());
-        assertTrue(maxObserved.get() <= limit);
+        assertTrue(maxObserved.get() >= 1 && maxObserved.get() <= limit,
+                "maxObserved phải nằm trong [1, " + limit + "], thực tế: " + maxObserved.get());
     }
 
     @Test
     void rejectsWhenPermitWaitTimesOut() throws Exception {
-        var hasher = new BCryptPasswordHasher(1, Duration.ofMillis(20));
+        var hasher = new BCryptPasswordHasher(1, Duration.ofMillis(5));
         String storedHash = hasher.hash("Sample-Test-Password");
 
-        var busyStarted = new CountDownLatch(1);
-        try (var pool = Executors.newFixedThreadPool(2)) {
-            Future<Boolean> first = pool.submit(() -> {
-                busyStarted.countDown();
-                // BCrypt matches takes ~60-100ms, holding the single permit longer than 20ms
-                return hasher.matches("Sample-Test-Password", storedHash);
-            });
-            busyStarted.await();
-            // Run rapid contenders to ensure at least one hits the occupied permit for >20ms
-            boolean sawBusy = false;
-            for (int i = 0; i < 4; i++) {
-                try {
-                    hasher.matches("Sample-Test-Password", storedHash);
-                } catch (PasswordHashingBusyException expected) {
-                    sawBusy = true;
-                    break;
-                }
+        int contenders = 5;
+        var barrier = new CyclicBarrier(contenders);
+        var successCount = new AtomicInteger();
+        var busyCount = new AtomicInteger();
+
+        try (var pool = Executors.newFixedThreadPool(contenders)) {
+            var futures = new ArrayList<Future<Void>>();
+            for (int i = 0; i < contenders; i++) {
+                futures.add(pool.submit(() -> {
+                    barrier.await(5, TimeUnit.SECONDS);
+                    try {
+                        assertTrue(hasher.matches("Sample-Test-Password", storedHash));
+                        successCount.incrementAndGet();
+                    } catch (PasswordHashingBusyException expected) {
+                        busyCount.incrementAndGet();
+                    }
+                    return null;
+                }));
             }
-            assertTrue(first.get(5, TimeUnit.SECONDS));
-            assertTrue(sawBusy, "Phải từ chối bằng PasswordHashingBusyException khi chờ quá timeout");
+            for (var f : futures) {
+                f.get(10, TimeUnit.SECONDS);
+            }
         }
+        assertTrue(successCount.get() >= 1, "Ít nhất 1 luồng phải hoàn thành BCrypt");
+        assertTrue(busyCount.get() >= 1, "Phải có luồng bị từ chối bằng PasswordHashingBusyException khi chờ quá 5ms");
     }
 }

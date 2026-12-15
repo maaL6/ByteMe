@@ -28,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 
@@ -183,5 +184,9 @@ class FoodCacheTest {
         assertThrows(BusinessException.class, () -> foodService.searchFoods("   ", null));
         assertThrows(BusinessException.class, () -> foodService.searchFoods("a".repeat(101), null));
         verifyNoInteractions(foodRepository);
+
+        var searchCache = assertInstanceOf(
+                CaffeineCache.class, cacheManager.getCache(CacheConfiguration.FOODS_SEARCH_CACHE));
+        assertTrue(searchCache.getNativeCache().asMap().isEmpty());
     }
 }

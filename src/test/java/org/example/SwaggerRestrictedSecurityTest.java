@@ -1,5 +1,7 @@
 package org.example;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -47,8 +49,14 @@ class SwaggerRestrictedSecurityTest {
     }
 
     @Test
-    void swaggerIsBlockedForAnonymousCustomerAndEmployeeWhenSwaggerPublicIsFalse() throws Exception {
-        for (String path : new String[]{"/swagger-ui/index.html", "/swagger-ui/oauth2-redirect.html", "/openapi.yaml"}) {
+    void swaggerAndApiDocsAreBlockedForAnonymousCustomerAndEmployeeWhenRestricted() throws Exception {
+        for (String path : new String[]{
+                "/swagger-ui/index.html",
+                "/swagger-ui/oauth2-redirect.html",
+                "/openapi.yaml",
+                "/v3/api-docs",
+                "/v3/api-docs/swagger-config"
+        }) {
             http.perform(get(path))
                     .andExpect(status().isUnauthorized())
                     .andExpect(header().exists("Content-Security-Policy"));
@@ -66,5 +74,22 @@ class SwaggerRestrictedSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Security-Policy",
                         "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
+
+        http.perform(get("/swagger-ui/index.html").header("Authorization", "Bearer ADMIN"))
+                .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")))
+                .andExpect(result -> {
+                    int status = result.getResponse().getStatus();
+                    assertNotEquals(401, status);
+                    assertNotEquals(403, status);
+                });
+
+        http.perform(get("/v3/api-docs").header("Authorization", "Bearer ADMIN"))
+                .andExpect(header().string("Content-Security-Policy",
+                        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"))
+                .andExpect(result -> {
+                    int status = result.getResponse().getStatus();
+                    assertNotEquals(401, status);
+                    assertNotEquals(403, status);
+                });
     }
 }

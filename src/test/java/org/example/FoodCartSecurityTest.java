@@ -174,5 +174,7 @@ class FoodCartSecurityTest {
                 .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")));
         http.perform(get("/swagger-ui/oauth2-redirect.html"))
                 .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")));
+        http.perform(get("/byteme/swagger-ui/index.html").contextPath("/byteme"))
+                .andExpect(header().string("Content-Security-Policy", containsString("script-src 'self'")));
     }
 }
