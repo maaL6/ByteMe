@@ -146,6 +146,12 @@ checkout vẫn đọc và cập nhật dữ liệu giao dịch trong MySQL, khô
 nguồn quyết định giá, trạng thái hay tồn kho. Chi tiết key, invalidation và test
 được ghi tại [team/member-3-cache/docs/menu-cache.md](team/member-3-cache/docs/menu-cache.md).
 
+Checkout hỗ trợ `Idempotency-Key` tùy chọn để phát lại kết quả khi client gửi lại
+cùng yêu cầu; cập nhật tồn kho và hủy đơn được kiểm soát trong transaction. Đăng
+nhập dùng `AuthBulkhead` để giới hạn số phép BCrypt chạy đồng thời và hàng đợi.
+Kết quả đo, các đánh đổi và kiểm thử Pha 2 được trình bày trong
+[báo cáo tổng kết Pha 2](report-final-phase2.md).
+
 ---
 
 ## 5. Quy trình Đặt hàng & Vòng đời đơn
@@ -219,6 +225,6 @@ Client không gửi danh sách món hay đơn giá; hệ thống tự đọc t�
 | Tài liệu | Đường dẫn | Nội dung chính |
 | :--- | :--- | :--- |
 | **Kiến trúc hệ thống** | [docs/architecture-single-restaurant.md](docs/architecture-single-restaurant.md) | Phân tầng theo nhiệm vụ, sequence diagrams tạo đơn & hủy đơn, quy tắc transaction |
-| **Thiết kế CSDL** | [docs/database-design.md](docs/database-design.md) | Schema 7 bảng MySQL, khóa ngoại, chỉ mục, snapshot giá và múi giờ UTC |
+| **Thiết kế CSDL** | [docs/database-design.md](docs/database-design.md) | Schema 8 bảng MySQL ở Pha 2, khóa ngoại, chỉ mục, snapshot giá và múi giờ UTC |
 | **Đặc tả Use Cases** | [docs/Project KTPM.md](<docs/Project KTPM.md>) | Đặc tả chi tiết 18 use cases (UC01–UC18), actors, điều kiện tiên quyết và mã lỗi |
 | **Báo cáo Bảo mật** | [docs/security-report.md](docs/security-report.md) | Kết quả quét lỗ hổng OWASP ZAP và kiểm thử phân quyền BOLA |

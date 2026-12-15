@@ -28,6 +28,8 @@ erDiagram
     foods ||--o{ cart_items : selected
     orders ||--o{ order_items : contains
     foods ||--o{ order_items : references
+    users ||--o{ checkout_idempotency : uses
+    orders ||--o| checkout_idempotency : records
 ```
 
 FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ phải có ít nhất một
@@ -42,6 +44,7 @@ FK cho phép tạo header đơn trước chi tiết. Một đơn hợp lệ ph�
 | `cart_items` | FK giỏ (xóa giỏ cascade)/món; số lượng; unique `(cart_id, food_id)` |
 | `orders` | FK chủ đơn/người xác nhận; loại đơn, thông tin bàn/giao hàng, phương thức, trạng thái và thời gian |
 | `order_items` | FK đơn/món; snapshot tên, đơn giá, số lượng; unique `(order_id, food_id)` |
+| `checkout_idempotency` | Pha 2: FK người dùng/đơn; lưu key, fingerprint yêu cầu và response; unique `(user_id, idempotency_key)` và `order_id` |
 
 Định nghĩa đầy đủ: [schema.sql](../src/main/resources/db/schema.sql).
 
