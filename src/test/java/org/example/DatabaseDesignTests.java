@@ -3,6 +3,7 @@ package org.example;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -14,7 +15,9 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
@@ -185,6 +188,32 @@ class DatabaseDesignTests {
     }
 
     @Test
+    void upgradeScriptAddsMissingIndexesToAnExistingDatabase() throws IOException {
+        // Mật khẩu root của Testcontainers trùng mật khẩu user; cần root để tạo database thứ hai.
+        var root = new DriverManagerDataSource(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
+        new JdbcTemplate(root).execute("CREATE DATABASE byteme_upgrade");
+        var oldSource = new DriverManagerDataSource(
+                MYSQL.getJdbcUrl().replace("/byteme_database_design", "/byteme_upgrade"), "root", MYSQL.getPassword());
+        var oldDb = new JdbcTemplate(oldSource);
+        // Dựng lại schema cũ: bỏ mọi dòng khai báo index idx_*.
+        String oldSchema = new ClassPathResource("db/schema.sql").getContentAsString(StandardCharsets.UTF_8)
+                .replaceAll("(?m)^.*KEY `idx_.*\\R", "");
+        new ResourceDatabasePopulator(new ByteArrayResource(oldSchema.getBytes(StandardCharsets.UTF_8)),
+                new ClassPathResource("db/seed.sql")).execute(oldSource);
+        assertTrue(indexes(oldDb).stream().noneMatch(index -> index.toString().contains("idx_")));
+        var foods = oldDb.queryForList(SNAPSHOTS.get("foods"));
+
+        for (int run = 0; run < 2; run++) {
+            new ResourceDatabasePopulator(new ClassPathResource("db/upgrade-indexes.sql")).execute(oldSource);
+            assertEquals(indexes(db), indexes(oldDb), "index phải giống hệt database tạo mới");
+        }
+        assertEquals(foods, oldDb.queryForList(SNAPSHOTS.get("foods")));
+        // "an" chứa stopword "a": chỉ tìm được khi script tắt stopword trước lúc tạo index.
+        assertEquals(oldDb.queryForObject("SELECT COUNT(*) FROM foods WHERE name LIKE '%an%' OR description LIKE '%an%'", Long.class),
+                oldDb.queryForObject("SELECT COUNT(*) FROM foods WHERE MATCH(name, description) AGAINST('\"an\"' IN BOOLEAN MODE)", Long.class));
+    }
+
+    @Test
     void sampleDataCannotBeLoadedTwice() {
         var before = snapshots();
         assertThrows(DataAccessException.class, () -> runScript("db/seed.sql"));
@@ -195,6 +224,14 @@ class DatabaseDesignTests {
 
     private static void runScript(String path) {
         new ResourceDatabasePopulator(new ClassPathResource(path)).execute(dataSource);
+    }
+
+    private static List<Map<String, Object>> indexes(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT table_name AS t, index_name AS i, index_type AS kind,
+                       GROUP_CONCAT(column_name ORDER BY seq_in_index) AS c
+                FROM information_schema.statistics WHERE table_schema = DATABASE()
+                GROUP BY table_name, index_name, index_type ORDER BY table_name, index_name""");
     }
 
     private static Map<String, List<Map<String, Object>>> snapshots() {

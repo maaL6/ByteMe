@@ -68,8 +68,9 @@ class FoodSearchIntegrationTest {
         assertEquals(List.of(1L, 2L), ids(foods.searchActive("phở", null)));
         // Khớp chuỗi con như LIKE: món 6 có "ngày" trong mô tả.
         assertEquals(List.of(2L, 6L, 8L), ids(foods.searchActive("gà", null)));
-        // "chay" chứa bigram "ha", "ay": chỉ tìm được khi index tạo với stopword tắt.
         assertEquals(List.of(13L, 15L, 16L), ids(foods.searchActive("chay", null)));
+        // "an" chứa stopword "a": chỉ tìm được khi index tạo với stopword tắt.
+        assertFalse(foods.searchActive("an", null).isEmpty());
         assertEquals(List.of(7L), ids(foods.searchActive("cơm tấm", null)));
         assertTrue(foods.searchActive("flan", null).isEmpty(), "Bánh flan đã ngừng bán");
         // Phân biệt dấu như collation utf8mb4_0900_as_ci.
@@ -90,10 +91,10 @@ class FoodSearchIntegrationTest {
                 WHERE table_schema = DATABASE() AND index_name LIKE 'idx\\_%'
                 GROUP BY table_name, index_name ORDER BY table_name, index_name""");
         assertEquals(List.of(
-                Map.of("t", "foods", "i", "idx_foods_category_status", "c", "category_id,status,id"),
+                Map.of("t", "foods", "i", "idx_foods_category_status", "c", "category_id,status"),
                 Map.of("t", "foods", "i", "idx_foods_search", "c", "name,description"),
-                Map.of("t", "orders", "i", "idx_orders_status_created", "c", "status,created_at,id"),
-                Map.of("t", "orders", "i", "idx_orders_user_created", "c", "user_id,created_at,id")),
+                Map.of("t", "orders", "i", "idx_orders_status_created", "c", "status,created_at"),
+                Map.of("t", "orders", "i", "idx_orders_user_created", "c", "user_id,created_at")),
                 indexes.stream().map(row -> Map.of("t", row.get("t"), "i", row.get("i"), "c", row.get("c"))).toList());
     }
 
