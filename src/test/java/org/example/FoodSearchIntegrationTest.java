@@ -101,7 +101,7 @@ class FoodSearchIntegrationTest {
     @Test void onlyPlainWordsOfTwoOrMoreCharactersUseFulltext() {
         for (String keyword : List.of("gà", "cơm tấm", "Cơm  tấm", "50", "ByteMe"))
             assertTrue(FoodRepository.canUseFulltext(keyword), keyword);
-        for (String keyword : List.of("x", "a b", "gà x", "%", "_", "!", "\"gà\"", "+bò", "bò*", "-gà", "(gà)", "@gà", "50%"))
+        for (String keyword : List.of("", " ", "x", "a b", "gà x", "%", "_", "!", "\"gà\"", "+bò", "bò*", "-gà", "(gà)", "@gà", "50%"))
             assertFalse(FoodRepository.canUseFulltext(keyword), keyword);
         assertEquals("50!%!_off!!", FoodRepository.escapeLike("50%_off!"));
     }

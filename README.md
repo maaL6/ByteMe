@@ -87,6 +87,8 @@ docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYS
 1. Chạy riêng container MySQL:
    ```sh
    docker compose up mysql -d
+   # Thêm index còn thiếu nếu database được tạo từ bản cũ (chạy lại được)
+   docker compose run --rm upgrade-indexes
    ```
 2. Khởi chạy backend qua Maven Wrapper:
    - **Linux / macOS**:

@@ -70,14 +70,13 @@ public interface FoodRepository extends JpaRepository<Food, Long> {
      * và mọi từ đủ dài cho ngram 2 ký tự.
      */
     static boolean canUseFulltext(String keyword) {
-        String[] words = keyword.trim().split(" +");
-        for (String word : words) {
+        for (String word : keyword.trim().split(" +")) {
             if (word.codePointCount(0, word.length()) < 2
                     || !word.codePoints().allMatch(Character::isLetterOrDigit)) {
                 return false;
             }
         }
-        return words.length > 0;
+        return true;
     }
 
     static String escapeLike(String keyword) {

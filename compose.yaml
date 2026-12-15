@@ -12,13 +12,28 @@ services:
       - mysql_data:/var/lib/mysql
       - ./src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./src/main/resources/db/seed.sql:/opt/byteme/seed.sql:ro
-      - ./src/main/resources/db/upgrade-indexes.sql:/opt/byteme/upgrade-indexes.sql:ro
     healthcheck:
       test: [ "CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u \"$$MYSQL_USER\" --database=\"$$MYSQL_DATABASE\" --execute='SELECT 1' >/dev/null 2>&1" ]
       interval: 5s
       timeout: 5s
       retries: 20
       start_period: 10s
+  # Chạy một lần rồi thoát: thêm index còn thiếu cho volume tạo từ schema cũ, bỏ qua index đã có.
+  upgrade-indexes:
+    image: mysql:8.4
+    restart: "no"
+    environment:
+      DB_NAME: ${DB_NAME:-starter}
+      DB_USERNAME: ${DB_USERNAME:-starter}
+      MYSQL_PWD: ${DB_PASSWORD:-local-development-only}
+    entrypoint: [ "sh", "-c", "exec mysql --protocol=TCP -h mysql -u \"$$DB_USERNAME\" \"$$DB_NAME\" < /opt/byteme/upgrade-indexes.sql" ]
+    volumes:
+      - ./src/main/resources/db/upgrade-indexes.sql:/opt/byteme/upgrade-indexes.sql:ro
+    tmpfs:
+      - /var/lib/mysql # tránh tạo volume ẩn cho container chỉ dùng mysql client
+    depends_on:
+      mysql:
+        condition: service_healthy
   backend:
     build:
       context: .
@@ -35,5 +50,7 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      upgrade-indexes:
+        condition: service_completed_successfully
 volumes:
   mysql_data:

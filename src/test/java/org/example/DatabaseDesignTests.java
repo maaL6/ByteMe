@@ -191,26 +191,32 @@ class DatabaseDesignTests {
     void upgradeScriptAddsMissingIndexesToAnExistingDatabase() throws IOException {
         // Mật khẩu root của Testcontainers trùng mật khẩu user; cần root để tạo database thứ hai.
         var root = new DriverManagerDataSource(MYSQL.getJdbcUrl(), "root", MYSQL.getPassword());
-        new JdbcTemplate(root).execute("CREATE DATABASE byteme_upgrade");
-        var oldSource = new DriverManagerDataSource(
-                MYSQL.getJdbcUrl().replace("/byteme_database_design", "/byteme_upgrade"), "root", MYSQL.getPassword());
-        var oldDb = new JdbcTemplate(oldSource);
-        // Dựng lại schema cũ: bỏ mọi dòng khai báo index idx_*.
-        String oldSchema = new ClassPathResource("db/schema.sql").getContentAsString(StandardCharsets.UTF_8)
-                .replaceAll("(?m)^.*KEY `idx_.*\\R", "");
-        new ResourceDatabasePopulator(new ByteArrayResource(oldSchema.getBytes(StandardCharsets.UTF_8)),
-                new ClassPathResource("db/seed.sql")).execute(oldSource);
-        assertTrue(indexes(oldDb).stream().noneMatch(index -> index.toString().contains("idx_")));
-        var foods = oldDb.queryForList(SNAPSHOTS.get("foods"));
+        var rootDb = new JdbcTemplate(root);
+        rootDb.execute("DROP DATABASE IF EXISTS byteme_upgrade");
+        rootDb.execute("CREATE DATABASE byteme_upgrade");
+        try {
+            var oldSource = new DriverManagerDataSource(
+                    MYSQL.getJdbcUrl().replace("/byteme_database_design", "/byteme_upgrade"), "root", MYSQL.getPassword());
+            var oldDb = new JdbcTemplate(oldSource);
+            // Dựng lại schema cũ: bỏ mọi dòng khai báo index idx_*.
+            String oldSchema = new ClassPathResource("db/schema.sql").getContentAsString(StandardCharsets.UTF_8)
+                    .replaceAll("(?m)^.*KEY `idx_.*\\R", "");
+            new ResourceDatabasePopulator(new ByteArrayResource(oldSchema.getBytes(StandardCharsets.UTF_8)),
+                    new ClassPathResource("db/seed.sql")).execute(oldSource);
+            assertTrue(indexes(oldDb).stream().noneMatch(index -> index.toString().contains("idx_")));
+            var foods = oldDb.queryForList(SNAPSHOTS.get("foods"));
 
-        for (int run = 0; run < 2; run++) {
-            new ResourceDatabasePopulator(new ClassPathResource("db/upgrade-indexes.sql")).execute(oldSource);
-            assertEquals(indexes(db), indexes(oldDb), "index phải giống hệt database tạo mới");
+            for (int run = 0; run < 2; run++) {
+                new ResourceDatabasePopulator(new ClassPathResource("db/upgrade-indexes.sql")).execute(oldSource);
+                assertEquals(indexes(db), indexes(oldDb), "index phải giống hệt database tạo mới");
+            }
+            assertEquals(foods, oldDb.queryForList(SNAPSHOTS.get("foods")));
+            // "an" chứa stopword "a": chỉ tìm được khi script tắt stopword trước lúc tạo index.
+            assertEquals(oldDb.queryForObject("SELECT COUNT(*) FROM foods WHERE name LIKE '%an%' OR description LIKE '%an%'", Long.class),
+                    oldDb.queryForObject("SELECT COUNT(*) FROM foods WHERE MATCH(name, description) AGAINST('\"an\"' IN BOOLEAN MODE)", Long.class));
+        } finally {
+            rootDb.execute("DROP DATABASE byteme_upgrade");
         }
-        assertEquals(foods, oldDb.queryForList(SNAPSHOTS.get("foods")));
-        // "an" chứa stopword "a": chỉ tìm được khi script tắt stopword trước lúc tạo index.
-        assertEquals(oldDb.queryForObject("SELECT COUNT(*) FROM foods WHERE name LIKE '%an%' OR description LIKE '%an%'", Long.class),
-                oldDb.queryForObject("SELECT COUNT(*) FROM foods WHERE MATCH(name, description) AGAINST('\"an\"' IN BOOLEAN MODE)", Long.class));
     }
 
     @Test
