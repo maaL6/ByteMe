@@ -8,12 +8,13 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.example.common.BusinessException;
 import org.example.config.CacheConfiguration;
 import org.example.dto.CreateOrderRequest;
 import org.example.dto.FoodRequest;
+import org.example.entity.Cart;
+import org.example.entity.CartItem;
 import org.example.entity.Food;
 import org.example.entity.Order;
 import org.example.entity.OrderType;
@@ -157,7 +158,10 @@ class FoodCacheTest {
         when(foodRepository.reserveStock(1L, 2)).thenReturn(1);
         when(foodRepository.reserveStock(1L, 3)).thenReturn(1);
         when(foodRepository.findActive(null)).thenReturn(List.of(pho));
-        when(cartService.getItemsForCheckout(4L)).thenReturn(Map.of(1L, 2));
+        var checkoutCart = Cart.builder().userId(4L).build();
+        checkoutCart.getItems().add(CartItem.builder()
+                .cart(checkoutCart).foodId(1L).quantity(2).build());
+        when(cartService.getCartForCheckoutWithLock(4L)).thenReturn(checkoutCart);
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
             Order o = inv.getArgument(0);
             o.setId(99L);
