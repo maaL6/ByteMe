@@ -6,6 +6,7 @@ Backend REST API đặt món cho nhà hàng phục vụ một cơ sở duy nhấ
 - **Tài liệu API:**
   - Swagger UI: http://localhost:8080/swagger-ui/index.html
   - Đặc tả OpenAPI 3.0: http://localhost:8080/openapi.yaml
+  - Với Docker Compose, các URL tài liệu mặc định yêu cầu JWT của Admin. Khi demo trên máy cá nhân, đặt `APP_SWAGGER_PUBLIC=true` trong `.env` và chạy `docker compose up -d backend` để mở Swagger trên trình duyệt. Khi chạy JVM trực tiếp, đặt `APP_SWAGGER_PUBLIC=false` để giới hạn quyền tương tự Compose.
 - **Tài liệu thiết kế chi tiết:** Xem thư mục [docs/](docs/).
 
 ---
@@ -18,6 +19,7 @@ Backend REST API đặt món cho nhà hàng phục vụ một cơ sở duy nhấ
   - `ADMIN`: Quản trị thực đơn (thêm, cập nhật giá/tồn kho, ngừng kinh doanh món ăn).
 - **Thực đơn & Giỏ hàng:** Xem danh sách món ăn, lọc theo danh mục, tìm kiếm theo từ khóa; giỏ hàng lưu theo từng tài khoản khách hàng.
 - **Tạo đơn hàng (Checkout):** Trừ tồn kho và làm rỗng giỏ hàng đồng bộ trong **một database transaction duy nhất**. Lưu snapshot cố định tên và đơn giá món ăn tại thời điểm mua.
+- Menu, tìm kiếm và chi tiết món dùng cache có TTL mặc định 30 giây. Sau khi đặt hoặc hủy đơn, số lượng hiển thị có thể còn là giá trị cũ cho đến khi mục cache hết hạn. Khi đặt đơn, hệ thống kiểm tra và trừ kho trực tiếp trong MySQL.
 - **Vòng đời đơn hàng:** Tự động hoàn lại tồn kho khi đơn chuyển sang `CANCELLED` (áp dụng cả khi khách hủy hoặc nhân viên hủy).
 
 ---
