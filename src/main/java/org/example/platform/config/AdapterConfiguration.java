@@ -4,6 +4,7 @@ import java.security.*;
 import java.security.interfaces.*;
 import java.security.spec.*;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Base64;
 import com.nimbusds.jose.jwk.RSAKey;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,7 +19,12 @@ import org.example.platform.security.*;
 @Configuration
 public class AdapterConfiguration {
     @Bean Clock clock() { return Clock.systemUTC(); }
-    @Bean PasswordHasher passwordHasher() { return new BCryptPasswordHasher(); }
+    @Bean PasswordHasher passwordHasher(
+            @Value("${auth.bcrypt.max-concurrent:0}") int maxConcurrent,
+            @Value("${auth.bcrypt.acquire-timeout-ms:30000}") long acquireTimeoutMs) {
+        int limit = maxConcurrent > 0 ? maxConcurrent : BCryptPasswordHasher.defaultMaxConcurrent();
+        return new BCryptPasswordHasher(limit, Duration.ofMillis(Math.max(0, acquireTimeoutMs)));
+    }
     @Bean RSAKey rsaKey(@Value("${auth.private-key-file}") String privateFile,@Value("${auth.public-key-file}") String publicFile) throws Exception {
         var factory=KeyFactory.getInstance("RSA");
         var pub=(RSAPublicKey)factory.generatePublic(new X509EncodedKeySpec(pem(publicFile)));
