@@ -150,7 +150,12 @@ class FoodCacheTest {
     @Test
     void checkoutAndStockOperationsNeverReadFromCache() {
         var pho = food(1L, "Phở bò", 10, "ACTIVE");
-        when(foodRepository.findById(1L)).thenReturn(Optional.of(pho));
+        var afterCheckout = food(1L, "Phở bò", 8, "ACTIVE");
+        var afterReservation = food(1L, "Phở bò", 5, "ACTIVE");
+        when(foodRepository.findById(1L)).thenReturn(Optional.of(pho), Optional.of(pho),
+                Optional.of(afterCheckout), Optional.of(afterCheckout), Optional.of(afterReservation));
+        when(foodRepository.reserveStock(1L, 2)).thenReturn(1);
+        when(foodRepository.reserveStock(1L, 3)).thenReturn(1);
         when(foodRepository.findActive(null)).thenReturn(List.of(pho));
         when(cartService.getItemsForCheckout(4L)).thenReturn(Map.of(1L, 2));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
@@ -169,13 +174,14 @@ class FoodCacheTest {
                 OrderType.DINE_IN, "B01", null, null, null, PaymentMethod.CASH, null));
 
         assertEquals(99L, order.id());
-        assertEquals(8, pho.getStockQuantity());
-        verify(foodRepository, times(2)).findById(1L);
+        assertEquals(2, order.items().get(0).quantity());
+        verify(foodRepository).reserveStock(1L, 2);
+        verify(foodRepository, times(3)).findById(1L);
 
         // Calling reserveStock directly again also hits repository directly
-        foodService.reserveStock(1L, 3);
-        assertEquals(5, pho.getStockQuantity());
-        verify(foodRepository, times(3)).findById(1L);
+        assertEquals(5, foodService.reserveStock(1L, 3).stockQuantity());
+        verify(foodRepository).reserveStock(1L, 3);
+        verify(foodRepository, times(5)).findById(1L);
     }
 
     @Test
