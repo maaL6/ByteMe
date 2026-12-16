@@ -1,6 +1,6 @@
 # Kiểm chứng hiệu năng MySQL của nhiệm vụ B
 
-Bản trước dùng schema tại `36cba62` và truy vấn tìm kiếm LIKE. Bản sau dùng schema tại `9f65a8f` và truy vấn tìm kiếm FULLTEXT kết hợp điều kiện LIKE để giữ phép lọc chuỗi con. Các truy vấn còn lại giữ cùng bộ lọc và thứ tự. Script đối chiếu dãy ID trả về hoặc giá trị đếm trước khi đo từng cặp.
+Bản trước dùng schema tại `36cba62` và truy vấn tìm kiếm LIKE. Bản sau dùng schema tại `9f65a8f` và truy vấn tìm kiếm FULLTEXT kết hợp điều kiện LIKE để giữ phép lọc chuỗi con. Các truy vấn còn lại giữ cùng bộ lọc và thứ tự. Trong lần đo gốc ở bảng dưới, script đối chiếu dãy ID trả về hoặc giá trị đếm trước khi đo từng cặp.
 
 Hai database chạy tuần tự trên cùng một MySQL Community Server 8.4.2, Windows, với InnoDB buffer pool 512 MiB. Mỗi database nạp cùng `seed.sql` và cùng file sinh bởi `generate-bulk-data.py --seed 2026` với kích thước mặc định. Số dòng đo được trong mỗi database là 2.018 món, 20.008 người dùng, 200.008 đơn hàng và 600.016 dòng món trong đơn.
 
@@ -8,14 +8,18 @@ Script cập nhật thống kê bảng và thực thi mỗi truy vấn một l�
 
 ## Tái lập phép đo
 
+Để tái lập đúng quy trình gốc, dùng script tại `fa07f23`. Phiên bản hiện tại đối chiếu tất cả các cột theo thứ tự dòng và dừng nếu dữ liệu khác nhau. Trước 9 lượt đo mỗi truy vấn trên từng bản, script chạy thêm một lượt `EXPLAIN ANALYZE` để làm nóng. Lượt này được loại khỏi trung vị và tệp kế hoạch.
+
 Trong hai database mới, nạp `schema.sql` của từng commit. Sau đó nạp cùng `src/main/resources/db/seed.sql` và file SQL tạo bằng lệnh dưới đây. Chạy từ thư mục gốc checkout.
 
 ```sh
 python scripts/generate-bulk-data.py --seed 2026 -o bulk-data.sql
-python scripts/explain-bench/measure.py --plans docs/benchmarks/task-b-explain.txt
+python scripts/explain-bench/measure.py --plans plans-local.txt
 ```
 
 Lệnh thứ hai mặc định dùng hai container `byteme-bench-before` và `byteme-bench-after`, mỗi container có database `bench`. Với MySQL local dùng cho thử nghiệm, đặt tên hai database là `bench_before` và `bench_after`, rồi thêm `--mysql-port` với cổng TCP của instance thử nghiệm. [SQL và kế hoạch gốc](task-b-explain.txt)
+
+Khi MySQL local yêu cầu mật khẩu, thêm `--mysql-port 3306 --mysql-config /path/to/bench.cnf` vào lệnh đo và thay cổng theo máy. Dùng tệp cấu hình MySQL riêng bên ngoài repository với mục `[client]` chứa `user` và `password`. Nếu bỏ qua `--mysql-config`, script dùng tài khoản `root` và cấu hình mặc định của MySQL client.
 
 ## Đếm truy vấn SQL của trang đơn
 

@@ -16,12 +16,17 @@ from queries import build_queries
 RUNS = 9
 
 
-def run(version, sql, mysql_port=None):
+def run(version, sql, args):
     command = ["docker", "exec", "-i", f"byteme-bench-{version}",
                "mysql", "-uroot", "-pbench", "bench", "-N", "-B"]
-    if mysql_port is not None:
-        command = ["mysql", "--protocol=TCP", "--host=127.0.0.1", f"--port={mysql_port}",
-                   "--user=root", f"bench_{version}", "-N", "-B"]
+    if args.mysql_port is not None:
+        command = ["mysql"]
+        if args.mysql_config:
+            command.append(f"--defaults-extra-file={args.mysql_config.resolve()}")
+        else:
+            command.append("--user=root")
+        command.extend(["--protocol=TCP", "--host=127.0.0.1", f"--port={args.mysql_port}",
+                        f"bench_{version}", "-N", "-B"])
     result = subprocess.run(
         command,
         input=f"SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;\n{sql};\n",
@@ -38,11 +43,13 @@ def root_time(analyze):
     return float(match.group(1))
 
 
-def measure(version, sql, mysql_port):
-    raw_plan = run(version, "EXPLAIN FORMAT=TRADITIONAL " + sql, mysql_port)
+def measure(version, sql, args):
+    raw_plan = run(version, "EXPLAIN FORMAT=TRADITIONAL " + sql, args)
     plan = raw_plan.splitlines()[0].split("\t")
     access, key, rows, extra = plan[4], plan[6], plan[9], plan[11]
-    analyses = [run(version, "EXPLAIN ANALYZE " + sql, mysql_port) for _ in range(RUNS)]
+    analyze_sql = "EXPLAIN ANALYZE " + sql
+    run(version, analyze_sql, args)  # Warm up this plan outside the timed sample.
+    analyses = [run(version, analyze_sql, args) for _ in range(RUNS)]
     milliseconds = statistics.median(map(root_time, analyses))
     summary = f"`{access}` / `{key}` / {rows}" + (" (filesort)" if "filesort" in extra else "")
     return summary, milliseconds, raw_plan, analyses
@@ -51,23 +58,25 @@ def measure(version, sql, mysql_port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mysql-port", type=int, help="Use local MySQL databases bench_before and bench_after")
+    parser.add_argument("--mysql-config", type=Path, help="Local MySQL option file with [client] credentials")
     parser.add_argument("--plans", type=Path, help="Save SQL and raw EXPLAIN output to this file")
     args = parser.parse_args()
+    if args.mysql_config and (args.mysql_port is None or not args.mysql_config.is_file()):
+        parser.error("--mysql-config requires --mysql-port and an existing MySQL option file")
     sys.stdout.reconfigure(encoding="utf-8")
     for version in ("before", "after"):
         # MySQL cập nhật thống kê ở luồng nền, nên ngay sau khi nạp dữ liệu kế hoạch có thể chưa đúng.
-        run(version, "ANALYZE TABLE foods, orders", args.mysql_port)
+        run(version, "ANALYZE TABLE foods, orders", args)
     print("| Truy vấn | Trước: type / key / rows ước tính | Sau: type / key / rows ước tính | Trước (ms) | Sau (ms) |")
     print("|---|---|---|---:|---:|")
     plans = []
     for (name, before_sql), (_, after_sql) in zip(build_queries("before"), build_queries("after"), strict=True):
-        # The first column is the id for data queries and the count for count queries.
-        before_rows = run("before", before_sql, args.mysql_port).splitlines()
-        after_rows = run("after", after_sql, args.mysql_port).splitlines()
-        if [row.split("\t", 1)[0] for row in before_rows] != [row.split("\t", 1)[0] for row in after_rows]:
+        before_rows = run("before", before_sql, args)
+        after_rows = run("after", after_sql, args)
+        if before_rows != after_rows:
             raise SystemExit(f"Kết quả trước và sau khác nhau: {name}")
-        before, before_ms, before_plan, before_runs = measure("before", before_sql, args.mysql_port)
-        after, after_ms, after_plan, after_runs = measure("after", after_sql, args.mysql_port)
+        before, before_ms, before_plan, before_runs = measure("before", before_sql, args)
+        after, after_ms, after_plan, after_runs = measure("after", after_sql, args)
         print(f"| {name} | {before} | {after} | {before_ms:.2f} | {after_ms:.2f} |")
         if args.plans:
             for version, sql, plan, runs in (
