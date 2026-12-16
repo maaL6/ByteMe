@@ -1,7 +1,12 @@
 -- ByteMe: MySQL 8.4, seven business tables. Times are UTC.
--- Initializes missing tables; existing tables are not automatically upgraded.
+-- Initializes missing tables; existing tables are not automatically upgraded (see upgrade-indexes.sql).
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;
 SET time_zone = '+00:00';
+-- Tắt stopword khi tạo index FULLTEXT. Khác parser mặc định (so cả từ), parser ngram bỏ mọi cụm 2 ký tự
+-- CÓ CHỨA một stopword; danh sách mặc định có 'a' và 'i' nên tìm "an" không ra món nào.
+-- Chỉ ảnh hưởng phiên chạy script này. Lệnh dựng lại bảng foods (ALTER, OPTIMIZE) tạo lại index theo phiên chạy nó,
+-- nên MySQL server cũng cần chạy với --innodb-ft-enable-stopword=OFF như trong compose.yaml.
+SET SESSION innodb_ft_enable_stopword = OFF;
 
 CREATE TABLE IF NOT EXISTS `users` (
     `id` BIGINT NOT NULL AUTO_INCREMENT,
@@ -54,6 +59,11 @@ CREATE TABLE IF NOT EXISTS `foods` (
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),
     CONSTRAINT `uq_foods_name` UNIQUE (`name`),
+    -- Menu khách theo danh mục (FoodRepository.findActive), đọc sẵn theo id; cũng là index cho FK category_id.
+    -- status không đứng đầu vì hầu hết món đều ACTIVE, index theo status không lọc được gì.
+    KEY `idx_foods_category_status` (`category_id`, `status`),
+    -- Tìm kiếm món: ngram 2 ký tự bắt được từ ngắn tiếng Việt như "gà", "bò".
+    FULLTEXT KEY `idx_foods_search` (`name`, `description`) WITH PARSER ngram,
     CONSTRAINT `fk_foods_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;
 
@@ -98,6 +108,13 @@ CREATE TABLE IF NOT EXISTS `orders` (
     `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
     PRIMARY KEY (`id`),
+    -- Danh sách đơn của khách, mới nhất trước; cũng là index cho khóa ngoại user_id.
+    -- InnoDB tự nối khóa chính vào cuối index phụ, nên không cần ghi thêm id.
+    KEY `idx_orders_user_created` (`user_id`, `created_at`),
+    -- Nhân viên lọc một status, và câu đếm hàng chờ.
+    KEY `idx_orders_status_created` (`status`, `created_at`),
+    -- Trang đầu của nhân viên khi lọc nhiều status: đọc ngược từ đơn mới nhất, không phải sắp xếp cả hàng chờ.
+    KEY `idx_orders_created` (`created_at`),
     CONSTRAINT `fk_orders_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT `fk_orders_confirmed_by` FOREIGN KEY (`confirmed_by`) REFERENCES `users` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_as_ci;

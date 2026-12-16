@@ -7,6 +7,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.example.service.AuthFailure;
 import org.example.service.DuplicateAccountException;
+import org.example.service.PasswordHashingBusyException;
 import org.example.common.ApiError;
 import org.example.common.GlobalErrors;
 import org.example.platform.security.LoginRateLimiter;
@@ -34,5 +35,11 @@ public class AuthErrors {
     ResponseEntity<ApiError> quota(LoginRateLimiter.LimitExceeded e, HttpServletRequest r) {
         return ResponseEntity.status(429).header("Retry-After", Long.toString(e.retryAfter())).cacheControl(CacheControl.noStore())
             .body(new ApiError(429, "LOGIN_RATE_LIMITED", "Vượt giới hạn đăng nhập.", r.getRequestURI()));
+    }
+
+    @ExceptionHandler(PasswordHashingBusyException.class)
+    ResponseEntity<ApiError> busy(PasswordHashingBusyException e, HttpServletRequest r) {
+        return ResponseEntity.status(503).header("Retry-After", "1").cacheControl(CacheControl.noStore())
+            .body(new ApiError(503, "AUTH_BUSY", e.getMessage(), r.getRequestURI()));
     }
 }
