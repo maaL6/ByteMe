@@ -165,10 +165,21 @@ class OrderIntegrationTest {
     }
 
     @Test void orderListLoadsItemsOfTheWholePageInOneQuery() {
+        for (long id = 2001; id <= 2013; id++) {
+            db.update("""
+                    INSERT INTO orders (id, user_id, status, order_type, table_number, payment_method)
+                    VALUES (?, ?, 'PENDING', 'DINE_IN', 'B01', 'CASH')
+                    """, id, CUSTOMER);
+            db.update("""
+                    INSERT INTO order_items (order_id, food_id, food_name, unit_price, quantity)
+                    SELECT ?, id, name, price, 1 FROM foods WHERE id = 1
+                    """, id);
+        }
         var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
         var all = service.list(EMPLOYEE, Role.ADMIN, null, null, 0, 20);
-        assertEquals(8, all.content().size());
+        assertEquals(21, all.totalElements());
+        assertEquals(20, all.content().size());
         assertTrue(all.content().stream().allMatch(order -> !order.items().isEmpty()));
         // Trang đơn + một câu IN (...) nạp items của cả trang + câu đếm, không phụ thuộc số đơn.
         assertEquals(3, statistics.getPrepareStatementCount());

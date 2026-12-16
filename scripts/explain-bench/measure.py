@@ -4,6 +4,8 @@ In bảng Markdown: kiểu truy cập, index, số dòng ước tính và trung 
 Mỗi container chạy mysql:8.4 (mật khẩu root và database đều là bench) với schema.sql cũ hoặc mới,
 rồi nạp seed.sql và dữ liệu từ scripts/generate-bulk-data.py.
 """
+import argparse
+from pathlib import Path
 import re
 import statistics
 import subprocess
@@ -14,9 +16,14 @@ from queries import build_queries
 RUNS = 9
 
 
-def run(version, sql):
+def run(version, sql, mysql_port=None):
+    command = ["docker", "exec", "-i", f"byteme-bench-{version}",
+               "mysql", "-uroot", "-pbench", "bench", "-N", "-B"]
+    if mysql_port is not None:
+        command = ["mysql", "--protocol=TCP", "--host=127.0.0.1", f"--port={mysql_port}",
+                   "--user=root", f"bench_{version}", "-N", "-B"]
     result = subprocess.run(
-        ["docker", "exec", "-i", f"byteme-bench-{version}", "mysql", "-uroot", "-pbench", "bench", "-N", "-B"],
+        command,
         input=f"SET NAMES utf8mb4 COLLATE utf8mb4_0900_as_ci;\n{sql};\n",
         capture_output=True, text=True, encoding="utf-8")
     if result.returncode:
@@ -31,26 +38,47 @@ def root_time(analyze):
     return float(match.group(1))
 
 
-def measure(version, sql):
-    run(version, sql)  # làm nóng buffer pool
-    plan = run(version, "EXPLAIN FORMAT=TRADITIONAL " + sql).splitlines()[0].split("\t")
+def measure(version, sql, mysql_port):
+    raw_plan = run(version, "EXPLAIN FORMAT=TRADITIONAL " + sql, mysql_port)
+    plan = raw_plan.splitlines()[0].split("\t")
     access, key, rows, extra = plan[4], plan[6], plan[9], plan[11]
-    milliseconds = statistics.median(root_time(run(version, "EXPLAIN ANALYZE " + sql)) for _ in range(RUNS))
+    analyses = [run(version, "EXPLAIN ANALYZE " + sql, mysql_port) for _ in range(RUNS)]
+    milliseconds = statistics.median(map(root_time, analyses))
     summary = f"`{access}` / `{key}` / {rows}" + (" (filesort)" if "filesort" in extra else "")
-    return summary, milliseconds
+    return summary, milliseconds, raw_plan, analyses
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mysql-port", type=int, help="Use local MySQL databases bench_before and bench_after")
+    parser.add_argument("--plans", type=Path, help="Save SQL and raw EXPLAIN output to this file")
+    args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     for version in ("before", "after"):
         # MySQL cập nhật thống kê ở luồng nền, nên ngay sau khi nạp dữ liệu kế hoạch có thể chưa đúng.
-        run(version, "ANALYZE TABLE foods, orders")
+        run(version, "ANALYZE TABLE foods, orders", args.mysql_port)
     print("| Truy vấn | Trước: type / key / rows ước tính | Sau: type / key / rows ước tính | Trước (ms) | Sau (ms) |")
     print("|---|---|---|---:|---:|")
+    plans = []
     for (name, before_sql), (_, after_sql) in zip(build_queries("before"), build_queries("after"), strict=True):
-        before, before_ms = measure("before", before_sql)
-        after, after_ms = measure("after", after_sql)
+        # The first column is the id for data queries and the count for count queries.
+        before_rows = run("before", before_sql, args.mysql_port).splitlines()
+        after_rows = run("after", after_sql, args.mysql_port).splitlines()
+        if [row.split("\t", 1)[0] for row in before_rows] != [row.split("\t", 1)[0] for row in after_rows]:
+            raise SystemExit(f"Kết quả trước và sau khác nhau: {name}")
+        before, before_ms, before_plan, before_runs = measure("before", before_sql, args.mysql_port)
+        after, after_ms, after_plan, after_runs = measure("after", after_sql, args.mysql_port)
         print(f"| {name} | {before} | {after} | {before_ms:.2f} | {after_ms:.2f} |")
+        if args.plans:
+            for version, sql, plan, runs in (
+                ("before", before_sql, before_plan, before_runs),
+                ("after", after_sql, after_plan, after_runs),
+            ):
+                plans.append(f"{name} [{version}]\n{sql};\nEXPLAIN (tab-separated)\n{plan}")
+                plans.extend(f"EXPLAIN ANALYZE #{index}\n{result}"
+                             for index, result in enumerate(runs, 1))
+    if args.plans:
+        args.plans.write_text("\n".join(plans), encoding="utf-8")
 
 
 if __name__ == "__main__":
