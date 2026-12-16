@@ -215,7 +215,7 @@ class OrderIntegrationTest {
         assertCode("CART_NOT_FOUND", () -> service.create(6, dineIn()));
         assertEquals(0, cartRows(6));
         db.update("DELETE FROM cart_items WHERE cart_id = 1");
-        assertCode("CART_EMPTY", () -> service.create(CUSTOMER, dineIn()));
+        assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
         assertEquals(8, db.queryForObject("SELECT COUNT(*) FROM orders", Integer.class));
     }
 

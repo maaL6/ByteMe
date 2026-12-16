@@ -185,7 +185,7 @@ class ConcurrencyBaselineTest {
                     ));
                     successCount.incrementAndGet();
                 } catch (BusinessException e) {
-                    if ("CART_EMPTY".equals(e.code())) {
+                    if ("EMPTY_CART".equals(e.code())) {
                         emptyCartCount.incrementAndGet();
                     } else {
                         unexpectedFailureCount.incrementAndGet();

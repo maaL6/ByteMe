@@ -149,7 +149,7 @@ class OrderServiceTest {
 
     @Test void emptyCartOrFoodFailureNeverSavesOrClears() {
         when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of()));
-        assertCode("CART_EMPTY", () -> service.create(CUSTOMER, dineIn()));
+        assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
         when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of(1L, 2)));
         for (String code : List.of("INSUFFICIENT_STOCK", "FOOD_UNAVAILABLE")) {
             doThrow(BusinessException.conflict(code, code)).when(foods).reserveStock(1, 2);

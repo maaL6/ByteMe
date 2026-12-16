@@ -36,7 +36,7 @@ public class OrderService {
     public OrderDto create(long customerId, CreateOrderRequest request) {
         Cart lockedCart = cartService.getCartForCheckoutWithLock(customerId);
         if (lockedCart.getItems() == null || lockedCart.getItems().isEmpty()) {
-            throw BusinessException.badRequest("CART_EMPTY", "Giỏ hàng rỗng hoặc đã được thanh toán.");
+            throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
         }
 
         CreateOrderRequest input = applyOrderTypeRules(request);

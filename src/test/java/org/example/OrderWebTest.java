@@ -128,11 +128,11 @@ class OrderWebTest {
     }
 
     @Test void businessFailuresHaveExplicitJsonStatus() throws Exception {
-        when(service.create(anyLong(), any())).thenThrow(BusinessException.badRequest("CART_EMPTY", "Giỏ hàng đang rỗng."));
+        when(service.create(anyLong(), any())).thenThrow(BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng."));
         http.perform(post("/api/orders").header("Authorization", "Bearer customer")
                 .contentType("application/json")
                 .content("{\"orderType\":\"DINE_IN\",\"tableNumber\":\"B05\",\"paymentMethod\":\"CASH\"}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("CART_EMPTY"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EMPTY_CART"))
                 .andExpect(jsonPath("$.path").value("/api/orders"))
                 .andExpect(header().string("Cache-Control", "no-store"));
         for (var error : List.of(BusinessException.forbidden("FORBIDDEN", "forbidden"),
