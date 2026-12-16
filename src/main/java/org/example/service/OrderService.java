@@ -34,12 +34,12 @@ public class OrderService {
     // Checkout runs atomically.
     @Transactional
     public OrderDto create(long customerId, CreateOrderRequest request) {
+        CreateOrderRequest input = applyOrderTypeRules(request);
         Cart lockedCart = cartService.getCartForCheckoutWithLock(customerId);
         if (lockedCart.getItems() == null || lockedCart.getItems().isEmpty()) {
             throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
         }
 
-        CreateOrderRequest input = applyOrderTypeRules(request);
         Map<Long, Integer> cart = new LinkedHashMap<>();
         lockedCart.getItems().forEach(item -> cart.put(item.getFoodId(), item.getQuantity()));
 

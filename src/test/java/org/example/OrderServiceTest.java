@@ -108,15 +108,14 @@ class OrderServiceTest {
         sequence.verify(carts).clearCart(4);
     }
 
-    @Test void missingCartDoesNotTouchFoodsOrOrders() {
-        when(carts.getCartForCheckoutWithLock(4))
-                .thenThrow(BusinessException.notFound("CART_NOT_FOUND", "missing"));
-        assertCode("CART_NOT_FOUND", () -> service.create(CUSTOMER, dineIn()));
+    @Test void missingCartIsEmptyCartAndDoesNotTouchFoodsOrOrders() {
+        when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of()));
+        assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
         verifyNoInteractions(orders, foods);
         verify(carts, never()).clearCart(anyLong());
     }
 
-    @Test void appliesOrderTypeRulesAfterLockingCart() {
+    @Test void appliesOrderTypeRulesBeforeAccessingCart() {
         var invalidInputs = List.of(
                 new CreateOrderRequest(OrderType.DINE_IN, null, null, null, null, PaymentMethod.CASH, null),
                 new CreateOrderRequest(OrderType.DINE_IN, " ", null, null, null, PaymentMethod.CASH, null),
@@ -126,12 +125,10 @@ class OrderServiceTest {
                 new CreateOrderRequest(OrderType.DELIVERY, "B05", "Khách", "0900000004", "Địa chỉ", PaymentMethod.COD, null),
                 new CreateOrderRequest(OrderType.DELIVERY, null, null, "0900000004", "Địa chỉ", PaymentMethod.COD, null),
                 new CreateOrderRequest(OrderType.DELIVERY, null, "Khách", "0900000004", " ", PaymentMethod.COD, null));
-        when(carts.getCartForCheckoutWithLock(CUSTOMER)).thenReturn(checkoutCart(Map.of(1L, 1)));
         for (var input : invalidInputs) {
             assertCode("VALIDATION_ERROR", () -> service.create(CUSTOMER, input));
         }
-        verify(carts, times(invalidInputs.size())).getCartForCheckoutWithLock(CUSTOMER);
-        verifyNoInteractions(orders, foods);
+        verifyNoInteractions(carts, orders, foods);
     }
 
     @Test void deliveryKeepsTrimmedRecipientAndBlankNoteBecomesNull() {

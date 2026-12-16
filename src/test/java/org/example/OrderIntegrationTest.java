@@ -7,6 +7,11 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -212,7 +217,9 @@ class OrderIntegrationTest {
 
     @Test void missingOrEmptyCartsDoNotCreateOrders() {
         db.update("DELETE FROM carts WHERE user_id = 6");
-        assertCode("CART_NOT_FOUND", () -> service.create(6, dineIn()));
+        assertCode("VALIDATION_ERROR", () -> service.create(6, new CreateOrderRequest(
+                OrderType.DINE_IN, null, null, null, null, PaymentMethod.CASH, null)));
+        assertCode("EMPTY_CART", () -> service.create(6, dineIn()));
         assertEquals(0, cartRows(6));
         db.update("DELETE FROM cart_items WHERE cart_id = 1");
         assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
@@ -256,6 +263,54 @@ class OrderIntegrationTest {
         assertEquals(before - 3, stock(5));
         assertTrue(carts.getCart(4L).items().isEmpty());
         assertEquals(3, carts.getCart(5L).items().size());
+    }
+
+    @Test void cartQuantityUpdateWaitsForCheckoutAndCannotBeLostByCartClear() throws Exception {
+        db.update("DELETE FROM cart_items WHERE cart_id = 1");
+        carts.addToCart(CUSTOMER, add(5, 2));
+        var item = carts.getCart(CUSTOMER).items().getFirst();
+        int stockBefore = stock(5);
+
+        CountDownLatch checkoutPaused = new CountDownLatch(1);
+        CountDownLatch allowCheckoutToContinue = new CountDownLatch(1);
+        CountDownLatch updateEntered = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            checkoutPaused.countDown();
+            if (!allowCheckoutToContinue.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting to resume checkout.");
+            }
+            return invocation.callRealMethod();
+        }).when(cartTarget()).clearCart(CUSTOMER);
+        doAnswer(invocation -> {
+            updateEntered.countDown();
+            return invocation.callRealMethod();
+        }).when(cartTarget()).updateCartItem(eq(CUSTOMER), eq(item.id()), any(UpdateCartItemRequest.class));
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var checkoutFuture = executor.submit(() -> service.create(CUSTOMER, dineIn()));
+            assertTrue(checkoutPaused.await(10, TimeUnit.SECONDS));
+
+            var updateFuture = executor.submit(() -> {
+                return carts.updateCartItem(CUSTOMER, item.id(), new UpdateCartItemRequest(3));
+            });
+            assertTrue(updateEntered.await(10, TimeUnit.SECONDS));
+            assertThrows(TimeoutException.class, () -> updateFuture.get(500, TimeUnit.MILLISECONDS));
+            allowCheckoutToContinue.countDown();
+
+            var order = checkoutFuture.get(10, TimeUnit.SECONDS);
+            var updateFailure = assertThrows(java.util.concurrent.ExecutionException.class,
+                    () -> updateFuture.get(10, TimeUnit.SECONDS));
+            assertInstanceOf(BusinessException.class, updateFailure.getCause());
+            assertEquals("CART_ITEM_NOT_FOUND", ((BusinessException) updateFailure.getCause()).code());
+            assertEquals(2, order.items().stream().filter(orderItem -> orderItem.foodId() == 5)
+                    .findFirst().orElseThrow().quantity());
+            assertEquals(stockBefore - 2, stock(5));
+            assertTrue(carts.getCart(CUSTOMER).items().isEmpty());
+        } finally {
+            allowCheckoutToContinue.countDown();
+            executor.shutdown();
+        }
     }
 
     @Test void cartShowsFoodThatStoppedSellingButCannotAddIt() {

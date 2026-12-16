@@ -35,12 +35,12 @@ public class CartService {
     @Transactional
     public Cart getCartForCheckoutWithLock(long customerId) {
         return cartRepository.findByUserIdWithLock(customerId)
-                .orElseThrow(CartService::cartNotFound);
+                .orElseGet(() -> Cart.builder().userId(customerId).build());
     }
 
     @Transactional
     public CartDto addToCart(long userId, AddToCartRequest request) {
-        Cart cart = cartRepository.findByUserId(userId)
+        Cart cart = cartRepository.findByUserIdWithLock(userId)
                 .orElseGet(() -> cartRepository.save(Cart.builder().userId(userId).build()));
         FoodDto food = foodService.getAvailableFood(request.foodId());
 
@@ -70,7 +70,7 @@ public class CartService {
 
     @Transactional
     public CartDto updateCartItem(long userId, Long cartItemId, UpdateCartItemRequest request) {
-        Cart cart = cartRepository.findByUserId(userId).orElseThrow(CartService::cartItemNotFound);
+        Cart cart = cartRepository.findByUserIdWithLock(userId).orElseThrow(CartService::cartItemNotFound);
 
         CartItem cartItem = cart.getItems().stream()
                 .filter(item -> item.getId().equals(cartItemId))
@@ -84,7 +84,7 @@ public class CartService {
 
     @Transactional
     public CartDto removeCartItem(long userId, Long cartItemId) {
-        Cart cart = cartRepository.findByUserId(userId).orElseThrow(CartService::cartItemNotFound);
+        Cart cart = cartRepository.findByUserIdWithLock(userId).orElseThrow(CartService::cartItemNotFound);
 
         boolean removed = cart.getItems().removeIf(item -> item.getId().equals(cartItemId));
         if (!removed) {
@@ -105,7 +105,7 @@ public class CartService {
 
     @Transactional
     public void clearCart(long userId) {
-        cartRepository.findByUserId(userId).ifPresent(cart -> {
+        cartRepository.findByUserIdWithLock(userId).ifPresent(cart -> {
             cart.getItems().clear();
             cartRepository.saveChanges(cart);
         });
@@ -124,7 +124,4 @@ public class CartService {
         return BusinessException.notFound("CART_ITEM_NOT_FOUND", "Không tìm thấy món trong giỏ hàng.");
     }
 
-    private static BusinessException cartNotFound() {
-        return BusinessException.notFound("CART_NOT_FOUND", "Không tìm thấy giỏ hàng.");
-    }
 }
