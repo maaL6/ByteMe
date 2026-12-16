@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -33,9 +34,14 @@ public class OrderService {
     // Checkout runs atomically.
     @Transactional
     public OrderDto create(long customerId, CreateOrderRequest request) {
+        Cart lockedCart = cartService.getCartForCheckoutWithLock(customerId);
+        if (lockedCart.getItems() == null || lockedCart.getItems().isEmpty()) {
+            throw BusinessException.badRequest("CART_EMPTY", "Giỏ hàng rỗng hoặc đã được thanh toán.");
+        }
+
         CreateOrderRequest input = applyOrderTypeRules(request);
-        Map<Long, Integer> cart = cartService.getItemsForCheckout(customerId);
-        if (cart.isEmpty()) throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
+        Map<Long, Integer> cart = new LinkedHashMap<>();
+        lockedCart.getItems().forEach(item -> cart.put(item.getFoodId(), item.getQuantity()));
 
         Instant now = now();
         Order order = Order.builder()

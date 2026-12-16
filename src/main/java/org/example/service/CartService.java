@@ -33,6 +33,12 @@ public class CartService {
     }
 
     @Transactional
+    public Cart getCartForCheckoutWithLock(long customerId) {
+        return cartRepository.findByUserIdWithLock(customerId)
+                .orElseThrow(CartService::cartNotFound);
+    }
+
+    @Transactional
     public CartDto addToCart(long userId, AddToCartRequest request) {
         Cart cart = cartRepository.findByUserId(userId)
                 .orElseGet(() -> cartRepository.save(Cart.builder().userId(userId).build()));
@@ -89,7 +95,6 @@ public class CartService {
         return toCartDto(cart);
     }
 
-
     @Transactional(readOnly = true)
     public Map<Long, Integer> getItemsForCheckout(long userId) {
         Map<Long, Integer> items = new LinkedHashMap<>();
@@ -117,5 +122,9 @@ public class CartService {
 
     private static BusinessException cartItemNotFound() {
         return BusinessException.notFound("CART_ITEM_NOT_FOUND", "Không tìm thấy món trong giỏ hàng.");
+    }
+
+    private static BusinessException cartNotFound() {
+        return BusinessException.notFound("CART_NOT_FOUND", "Không tìm thấy giỏ hàng.");
     }
 }

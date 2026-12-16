@@ -212,10 +212,10 @@ class OrderIntegrationTest {
 
     @Test void missingOrEmptyCartsDoNotCreateOrders() {
         db.update("DELETE FROM carts WHERE user_id = 6");
-        assertCode("EMPTY_CART", () -> service.create(6, dineIn()));
+        assertCode("CART_NOT_FOUND", () -> service.create(6, dineIn()));
         assertEquals(0, cartRows(6));
         db.update("DELETE FROM cart_items WHERE cart_id = 1");
-        assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
+        assertCode("CART_EMPTY", () -> service.create(CUSTOMER, dineIn()));
         assertEquals(8, db.queryForObject("SELECT COUNT(*) FROM orders", Integer.class));
     }
 

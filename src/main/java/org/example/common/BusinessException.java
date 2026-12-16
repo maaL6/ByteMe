@@ -16,6 +16,10 @@ public class BusinessException extends RuntimeException {
         return new BusinessException(Type.INVALID, code, message);
     }
 
+    public static BusinessException badRequest(String code, String message) {
+        return invalid(code, message);
+    }
+
     public static BusinessException forbidden(String code, String message) {
         return new BusinessException(Type.FORBIDDEN, code, message);
     }
