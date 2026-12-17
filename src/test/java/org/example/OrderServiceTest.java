@@ -64,15 +64,22 @@ class OrderServiceTest {
         return new FoodDto(id, 1L, name, null, new BigDecimal(price), null, 10, "ACTIVE");
     }
 
+    static Cart checkoutCart(Map<Long, Integer> items) {
+        Cart cart = Cart.builder().userId(CUSTOMER).build();
+        items.forEach((foodId, quantity) -> cart.getItems().add(CartItem.builder()
+                .cart(cart).foodId(foodId).quantity(quantity).build()));
+        return cart;
+    }
+
     static void assertCode(String code, org.junit.jupiter.api.function.Executable action) {
         assertEquals(code, assertThrows(BusinessException.class, action).code());
     }
 
-    @Test void checkoutUsesServerPricesInCartOrderAndClearsCartLast() {
-        var cart = new LinkedHashMap<Long, Integer>();
-        cart.put(5L, 1);
-        cart.put(1L, 2);
-        when(carts.getItemsForCheckout(4)).thenReturn(cart);
+    @Test void checkoutReservesByFoodIdAndUsesServerPricesAndClearsCartLast() {
+        var items = new LinkedHashMap<Long, Integer>();
+        items.put(5L, 1);
+        items.put(1L, 2);
+        when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(items));
         when(foods.reserveStock(1, 2)).thenReturn(food(1, "Phở", "65000.00"));
         when(foods.reserveStock(5, 1)).thenReturn(food(5, "Trà", "25000.00"));
         when(orders.save(any())).thenAnswer(call -> {
@@ -89,27 +96,27 @@ class OrderServiceTest {
         assertEquals("B05", result.tableNumber());
         assertEquals("Ít cay", result.note());
         assertEquals(NOW, result.createdAt());
-        assertEquals(List.of(5L, 1L), result.items().stream().map(OrderItemDto::foodId).toList());
-        assertEquals("Phở", result.items().get(1).foodName());
-        assertEquals(new BigDecimal("130000.00"), result.items().get(1).lineTotal());
+        assertEquals(List.of(1L, 5L), result.items().stream().map(OrderItemDto::foodId).toList());
+        assertEquals("Phở", result.items().get(0).foodName());
+        assertEquals(new BigDecimal("130000.00"), result.items().get(0).lineTotal());
         assertEquals(new BigDecimal("155000.00"), result.totalAmount());
         var sequence = inOrder(carts, foods, orders);
-        sequence.verify(carts).getItemsForCheckout(4);
-        sequence.verify(foods).reserveStock(5, 1);
+        sequence.verify(carts).getCartForCheckoutWithLock(4);
         sequence.verify(foods).reserveStock(1, 2);
+        sequence.verify(foods).reserveStock(5, 1);
         sequence.verify(orders).save(any());
         sequence.verify(carts).clearCart(4);
     }
 
     @Test void missingCartIsEmptyCartAndDoesNotTouchFoodsOrOrders() {
-        when(carts.getItemsForCheckout(4)).thenReturn(Map.of());
+        when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of()));
         assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
         verifyNoInteractions(orders, foods);
         verify(carts, never()).clearCart(anyLong());
     }
 
-    @Test void appliesOrderTypeRulesBeforeCallingCart() {
-        for (var input : List.of(
+    @Test void appliesOrderTypeRulesBeforeAccessingCart() {
+        var invalidInputs = List.of(
                 new CreateOrderRequest(OrderType.DINE_IN, null, null, null, null, PaymentMethod.CASH, null),
                 new CreateOrderRequest(OrderType.DINE_IN, " ", null, null, null, PaymentMethod.CASH, null),
                 new CreateOrderRequest(OrderType.DINE_IN, "B05", "Khách", null, null, PaymentMethod.CASH, null),
@@ -117,14 +124,15 @@ class OrderServiceTest {
                 new CreateOrderRequest(OrderType.DELIVERY, null, "Khách", "0900000004", "Địa chỉ", PaymentMethod.CASH, null),
                 new CreateOrderRequest(OrderType.DELIVERY, "B05", "Khách", "0900000004", "Địa chỉ", PaymentMethod.COD, null),
                 new CreateOrderRequest(OrderType.DELIVERY, null, null, "0900000004", "Địa chỉ", PaymentMethod.COD, null),
-                new CreateOrderRequest(OrderType.DELIVERY, null, "Khách", "0900000004", " ", PaymentMethod.COD, null))) {
+                new CreateOrderRequest(OrderType.DELIVERY, null, "Khách", "0900000004", " ", PaymentMethod.COD, null));
+        for (var input : invalidInputs) {
             assertCode("VALIDATION_ERROR", () -> service.create(CUSTOMER, input));
         }
         verifyNoInteractions(carts, orders, foods);
     }
 
     @Test void deliveryKeepsTrimmedRecipientAndBlankNoteBecomesNull() {
-        when(carts.getItemsForCheckout(4)).thenReturn(Map.of(1L, 1));
+        when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of(1L, 1)));
         when(foods.reserveStock(1, 1)).thenReturn(food(1, "Phở", "65000.00"));
         when(orders.save(any())).thenAnswer(call -> call.getArgument(0));
         var result = service.create(CUSTOMER, new CreateOrderRequest(OrderType.DELIVERY, null, " Khách ",
@@ -137,9 +145,9 @@ class OrderServiceTest {
     }
 
     @Test void emptyCartOrFoodFailureNeverSavesOrClears() {
-        when(carts.getItemsForCheckout(4)).thenReturn(new LinkedHashMap<>());
+        when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of()));
         assertCode("EMPTY_CART", () -> service.create(CUSTOMER, dineIn()));
-        when(carts.getItemsForCheckout(4)).thenReturn(Map.of(1L, 2));
+        when(carts.getCartForCheckoutWithLock(4)).thenReturn(checkoutCart(Map.of(1L, 2)));
         for (String code : List.of("INSUFFICIENT_STOCK", "FOOD_UNAVAILABLE")) {
             doThrow(BusinessException.conflict(code, code)).when(foods).reserveStock(1, 2);
             assertCode(code, () -> service.create(CUSTOMER, dineIn()));
@@ -177,6 +185,7 @@ class OrderServiceTest {
 
     @Test void ownershipIsCheckedBeforeAnyMutation() {
         when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, OrderStatus.PENDING)));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, OrderStatus.PENDING)));
         assertCode("FORBIDDEN", () -> service.get(5, Role.CUSTOMER, 1001));
         assertCode("FORBIDDEN", () -> service.cancel(5, 1001));
         assertEquals(1001L, service.get(CUSTOMER, Role.CUSTOMER, 1001).id());
@@ -201,7 +210,7 @@ class OrderServiceTest {
                     if (next == OrderStatus.PENDING) continue;
                     var existing = order(type, current);
                     Long confirmedBefore = existing.getConfirmedBy();
-                    when(orders.findById(1001L)).thenReturn(Optional.of(existing));
+                    when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(existing));
                     boolean allowed = (current == OrderStatus.PENDING && (next == OrderStatus.CONFIRMED || next == OrderStatus.CANCELLED))
                             || (current == OrderStatus.CONFIRMED && (next == OrderStatus.PROCESSING || next == OrderStatus.CANCELLED))
                             || (current == OrderStatus.PROCESSING && (next == OrderStatus.CANCELLED
@@ -228,11 +237,11 @@ class OrderServiceTest {
     }
 
     @Test void confirmIsPendingToConfirmedOnly() {
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.PENDING)));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.PENDING)));
         var confirmed = service.confirm(EMPLOYEE, 1001);
         assertEquals(OrderStatus.CONFIRMED, confirmed.status());
         assertEquals(2L, confirmed.confirmedBy());
-        when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.CONFIRMED)));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DINE_IN, OrderStatus.CONFIRMED)));
         assertCode("INVALID_ORDER_TRANSITION", () -> service.confirm(EMPLOYEE, 1001));
     }
 
@@ -242,7 +251,7 @@ class OrderServiceTest {
                 .unitPrice(new BigDecimal("25000.00")).quantity(1).build());
         pending.getItems().addFirst(OrderItem.builder().order(pending).foodId(7L).foodName("Chè")
                 .unitPrice(new BigDecimal("30000.00")).quantity(4).build());
-        when(orders.findById(1001L)).thenReturn(Optional.of(pending));
+        when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(pending));
         var cancelled = service.cancel(CUSTOMER, 1001);
         assertEquals(OrderStatus.CANCELLED, cancelled.status());
         assertNull(cancelled.confirmedBy());
@@ -254,7 +263,7 @@ class OrderServiceTest {
 
         assertCode("INVALID_ORDER_TRANSITION", () -> service.cancel(CUSTOMER, 1001));
         for (var status : List.of(OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING, OrderStatus.COMPLETED)) {
-            when(orders.findById(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, status)));
+            when(orders.findByIdWithLock(1001L)).thenReturn(Optional.of(order(OrderType.DELIVERY, status)));
             assertCode("INVALID_ORDER_TRANSITION", () -> service.cancel(CUSTOMER, 1001));
         }
         verify(foods, times(1)).releaseStock(1, 2);

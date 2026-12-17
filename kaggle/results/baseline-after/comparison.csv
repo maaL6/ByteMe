@@ -1,0 +1,9 @@
+workload,variant,commit,trials,rps_median,p95_ms_median,p99_ms_median,error_pct_median,oversold_orders_sum,oversold_orders_max,dropped_iterations_sum,stock_discrepancy_abs_max
+checkout,after,4f63c549e81ef24b24635dea9dc009dcf45811f7,3,36.994,859.673,861.824,0.0,0,0,0,0
+checkout,baseline,4767b0929cfa26627ebc97e84299bbf254781dbd,3,35.955,862.035,879.338,71.875,2,1,0,3
+login,after,4f63c549e81ef24b24635dea9dc009dcf45811f7,3,28.471,2472.306,2542.943,0.0,,,3710,
+login,baseline,4767b0929cfa26627ebc97e84299bbf254781dbd,3,28.998,2445.527,2607.757,0.0,,,3809,
+mixed,after,4f63c549e81ef24b24635dea9dc009dcf45811f7,3,32.992,112.158,134.571,0.0,0,0,0,0
+mixed,baseline,4767b0929cfa26627ebc97e84299bbf254781dbd,3,32.9,440.976,995.566,0.101,,,7,1
+read,after,4f63c549e81ef24b24635dea9dc009dcf45811f7,3,49.988,63.857,91.327,0.0,,,0,
+read,baseline,4767b0929cfa26627ebc97e84299bbf254781dbd,3,30.646,3227.337,4236.446,0.0,,,3317,

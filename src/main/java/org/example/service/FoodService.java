@@ -7,6 +7,9 @@ import org.example.dto.FoodRequest;
 import org.example.entity.Food;
 import org.example.repository.CategoryRepository;
 import org.example.repository.FoodRepository;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,12 +28,14 @@ public class FoodService {
     private final FoodRepository foodRepository;
     private final CategoryRepository categoryRepository;
 
+    @Cacheable(cacheNames = "foods:list", key = "#categoryId == null ? 'all' : 'cat:' + #categoryId")
     @Transactional(readOnly = true)
     public List<FoodDto> getActiveFoods(Long categoryId) {
         if (categoryId != null) requireCategory(categoryId);
         return foodRepository.findActive(categoryId).stream().map(FoodDto::fromEntity).toList();
     }
 
+    @Cacheable(cacheNames = "foods:detail", key = "#id", condition = "#id != null")
     @Transactional(readOnly = true)
     public FoodDto getFoodById(Long id) {
         Food food = findFood(id);
@@ -40,6 +45,11 @@ public class FoodService {
         return FoodDto.fromEntity(food);
     }
 
+    @Cacheable(
+            cacheNames = "foods:search",
+            condition = "#keyword != null && !#keyword.trim().isEmpty() && #keyword.trim().length() <= 100",
+            key = "T(java.util.List).of(#keyword.trim().toLowerCase(T(java.util.Locale).ROOT), #categoryId != null ? #categoryId : 'ALL')"
+    )
     @Transactional(readOnly = true)
     public List<FoodDto> searchFoods(String keyword, Long categoryId) {
         if (keyword == null || keyword.trim().isEmpty() || keyword.trim().length() > 100) {
@@ -47,10 +57,14 @@ public class FoodService {
         }
 
         if (categoryId != null) requireCategory(categoryId);
-        return foodRepository.searchActive(escapeLike(keyword.trim()), categoryId).stream()
+        return foodRepository.searchActive(keyword.trim(), categoryId).stream()
                 .map(FoodDto::fromEntity).toList();
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "foods:list", allEntries = true),
+            @CacheEvict(cacheNames = "foods:search", allEntries = true)
+    })
     @Transactional
     public FoodDto createFood(FoodRequest request) {
         requireCategory(request.categoryId());
@@ -72,6 +86,11 @@ public class FoodService {
         return FoodDto.fromEntity(foodRepository.save(food));
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "foods:list", allEntries = true),
+            @CacheEvict(cacheNames = "foods:search", allEntries = true),
+            @CacheEvict(cacheNames = "foods:detail", key = "#id", condition = "#id != null")
+    })
     @Transactional
     public FoodDto updateFood(Long id, FoodRequest request) {
         Food food = findFood(id);
@@ -92,6 +111,11 @@ public class FoodService {
         return FoodDto.fromEntity(food);
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "foods:list", allEntries = true),
+            @CacheEvict(cacheNames = "foods:search", allEntries = true),
+            @CacheEvict(cacheNames = "foods:detail", key = "#id", condition = "#id != null")
+    })
     @Transactional
     public void deleteFood(Long id) {
         findFood(id).setStatus("INACTIVE");
@@ -117,17 +141,17 @@ public class FoodService {
     public FoodDto reserveStock(long id, int quantity) {
         Food food = findFood(id);
         requireActive(food);
-        if (food.getStockQuantity() < quantity) {
+        if (foodRepository.reserveStock(id, quantity) == 0) {
             throw BusinessException.conflict("INSUFFICIENT_STOCK", "Món \"" + food.getName() + "\" không đủ tồn kho.");
         }
-        food.setStockQuantity(food.getStockQuantity() - quantity);
-        return FoodDto.fromEntity(food);
+        Food updatedFood = findFood(id);
+        return FoodDto.fromEntity(updatedFood);
     }
 
     @Transactional
     public void releaseStock(long id, int quantity) {
-        Food food = findFood(id);
-        food.setStockQuantity(food.getStockQuantity() + quantity);
+        findFood(id);
+        foodRepository.releaseStock(id, quantity);
     }
 
     private Food findFood(long id) {
@@ -152,9 +176,5 @@ public class FoodService {
 
     private static BusinessException duplicateName() {
         return BusinessException.conflict("FOOD_NAME_CONFLICT", "Tên món ăn đã tồn tại trong thực đơn.");
-    }
-
-    private static String escapeLike(String keyword) {
-        return keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }

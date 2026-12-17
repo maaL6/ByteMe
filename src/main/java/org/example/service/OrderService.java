@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -34,8 +35,13 @@ public class OrderService {
     @Transactional
     public OrderDto create(long customerId, CreateOrderRequest request) {
         CreateOrderRequest input = applyOrderTypeRules(request);
-        Map<Long, Integer> cart = cartService.getItemsForCheckout(customerId);
-        if (cart.isEmpty()) throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
+        Cart lockedCart = cartService.getCartForCheckoutWithLock(customerId);
+        if (lockedCart.getItems() == null || lockedCart.getItems().isEmpty()) {
+            throw BusinessException.invalid("EMPTY_CART", "Giỏ hàng đang rỗng.");
+        }
+
+        Map<Long, Integer> cart = new LinkedHashMap<>();
+        lockedCart.getItems().forEach(item -> cart.put(item.getFoodId(), item.getQuantity()));
 
         Instant now = now();
         Order order = Order.builder()
@@ -52,7 +58,9 @@ public class OrderService {
                 .updatedAt(now)
                 .build();
         // Reserve stock and snapshot each item.
-        cart.forEach((foodId, quantity) -> {
+        cart.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            Long foodId = entry.getKey();
+            Integer quantity = entry.getValue();
             FoodDto food = foodService.reserveStock(foodId, quantity);
             order.getItems().add(OrderItem.builder()
                     .order(order)
@@ -95,7 +103,7 @@ public class OrderService {
 
     @Transactional
     public OrderDto cancel(long customerId, long orderId) {
-        Order order = orders.findById(orderId).orElseThrow(OrderService::orderNotFound);
+        Order order = orders.findByIdWithLock(orderId).orElseThrow(OrderService::orderNotFound);
         requireOwner(order, customerId);
         // Customers can cancel pending orders only.
         if (order.getStatus() != OrderStatus.PENDING) throw invalidTransition();
@@ -111,7 +119,7 @@ public class OrderService {
     public OrderDto updateStatus(long employeeId, long orderId, OrderStatus next) {
         if (next == OrderStatus.PENDING)
             throw BusinessException.invalid("VALIDATION_ERROR", "Không thể chuyển đơn về PENDING.");
-        Order order = orders.findById(orderId).orElseThrow(OrderService::orderNotFound);
+        Order order = orders.findByIdWithLock(orderId).orElseThrow(OrderService::orderNotFound);
         if (!canMove(order, next)) throw invalidTransition();
         return OrderDto.fromEntity(moveTo(order, next, employeeId));
     }
@@ -132,8 +140,6 @@ public class OrderService {
     private Order moveTo(Order order, OrderStatus next, long actorId) {
         Instant now = now();
         if (next == OrderStatus.CANCELLED) {
-            // Restore reserved stock.
-            order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
             order.setCancelledAt(now);
         }
         if (next == OrderStatus.CONFIRMED) {
@@ -145,6 +151,10 @@ public class OrderService {
         // JPA persists changes at commit.
         order.setStatus(next);
         order.setUpdatedAt(now);
+        if (next == OrderStatus.CANCELLED) {
+            // Stock updates clear the persistence context, so persist the order state first.
+            order.getItems().forEach(item -> foodService.releaseStock(item.getFoodId(), item.getQuantity()));
+        }
         return order;
     }
 

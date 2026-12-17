@@ -7,6 +7,13 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +63,7 @@ class OrderIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired OrderService service;
     @Autowired TransactionTemplate transactions;
+    @Autowired EntityManagerFactory entityManagerFactory;
     @MockitoSpyBean CartService carts;
 
     @BeforeEach void seed() {
@@ -161,6 +169,27 @@ class OrderIntegrationTest {
         assertEquals(2L, db.queryForObject("SELECT confirmed_by FROM orders WHERE id = 1008", Long.class));
     }
 
+    @Test void orderListLoadsItemsOfTheWholePageInOneQuery() {
+        for (long id = 2001; id <= 2013; id++) {
+            db.update("""
+                    INSERT INTO orders (id, user_id, status, order_type, table_number, payment_method)
+                    VALUES (?, ?, 'PENDING', 'DINE_IN', 'B01', 'CASH')
+                    """, id, CUSTOMER);
+            db.update("""
+                    INSERT INTO order_items (order_id, food_id, food_name, unit_price, quantity)
+                    SELECT ?, id, name, price, 1 FROM foods WHERE id = 1
+                    """, id);
+        }
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.clear();
+        var all = service.list(EMPLOYEE, Role.ADMIN, null, null, 0, 20);
+        assertEquals(21, all.totalElements());
+        assertEquals(20, all.content().size());
+        assertTrue(all.content().stream().allMatch(order -> !order.items().isEmpty()));
+        // Trang đơn + một câu IN (...) nạp items của cả trang + câu đếm, không phụ thuộc số đơn.
+        assertEquals(3, statistics.getPrepareStatementCount());
+    }
+
     @Test void employeeCancellationKeepsConfirmationAndRollsBackIfSavingFails() {
         int originalStock = stock(13);
         var cancelled = service.updateStatus(EMPLOYEE, 1003, OrderStatus.CANCELLED);
@@ -188,6 +217,8 @@ class OrderIntegrationTest {
 
     @Test void missingOrEmptyCartsDoNotCreateOrders() {
         db.update("DELETE FROM carts WHERE user_id = 6");
+        assertCode("VALIDATION_ERROR", () -> service.create(6, new CreateOrderRequest(
+                OrderType.DINE_IN, null, null, null, null, PaymentMethod.CASH, null)));
         assertCode("EMPTY_CART", () -> service.create(6, dineIn()));
         assertEquals(0, cartRows(6));
         db.update("DELETE FROM cart_items WHERE cart_id = 1");
@@ -232,6 +263,54 @@ class OrderIntegrationTest {
         assertEquals(before - 3, stock(5));
         assertTrue(carts.getCart(4L).items().isEmpty());
         assertEquals(3, carts.getCart(5L).items().size());
+    }
+
+    @Test void cartQuantityUpdateWaitsForCheckoutAndCannotBeLostByCartClear() throws Exception {
+        db.update("DELETE FROM cart_items WHERE cart_id = 1");
+        carts.addToCart(CUSTOMER, add(5, 2));
+        var item = carts.getCart(CUSTOMER).items().getFirst();
+        int stockBefore = stock(5);
+
+        CountDownLatch checkoutPaused = new CountDownLatch(1);
+        CountDownLatch allowCheckoutToContinue = new CountDownLatch(1);
+        CountDownLatch updateEntered = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            checkoutPaused.countDown();
+            if (!allowCheckoutToContinue.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting to resume checkout.");
+            }
+            return invocation.callRealMethod();
+        }).when(cartTarget()).clearCart(CUSTOMER);
+        doAnswer(invocation -> {
+            updateEntered.countDown();
+            return invocation.callRealMethod();
+        }).when(cartTarget()).updateCartItem(eq(CUSTOMER), eq(item.id()), any(UpdateCartItemRequest.class));
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var checkoutFuture = executor.submit(() -> service.create(CUSTOMER, dineIn()));
+            assertTrue(checkoutPaused.await(10, TimeUnit.SECONDS));
+
+            var updateFuture = executor.submit(() -> {
+                return carts.updateCartItem(CUSTOMER, item.id(), new UpdateCartItemRequest(3));
+            });
+            assertTrue(updateEntered.await(10, TimeUnit.SECONDS));
+            assertThrows(TimeoutException.class, () -> updateFuture.get(500, TimeUnit.MILLISECONDS));
+            allowCheckoutToContinue.countDown();
+
+            var order = checkoutFuture.get(10, TimeUnit.SECONDS);
+            var updateFailure = assertThrows(java.util.concurrent.ExecutionException.class,
+                    () -> updateFuture.get(10, TimeUnit.SECONDS));
+            assertInstanceOf(BusinessException.class, updateFailure.getCause());
+            assertEquals("CART_ITEM_NOT_FOUND", ((BusinessException) updateFailure.getCause()).code());
+            assertEquals(2, order.items().stream().filter(orderItem -> orderItem.foodId() == 5)
+                    .findFirst().orElseThrow().quantity());
+            assertEquals(stockBefore - 2, stock(5));
+            assertTrue(carts.getCart(CUSTOMER).items().isEmpty());
+        } finally {
+            allowCheckoutToContinue.countDown();
+            executor.shutdown();
+        }
     }
 
     @Test void cartShowsFoodThatStoppedSellingButCannotAddIt() {
