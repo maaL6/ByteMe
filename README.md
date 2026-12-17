@@ -23,7 +23,20 @@ ByteMe dùng Java 21, Spring Boot, Spring Security với JWT RS256 và MySQL 8.4
 
 Ở pha 1, hai giao dịch có thể cùng đọc một giá trị tồn rồi ghi đè kết quả của nhau. Hai yêu cầu hủy cũng có thể cùng thấy đơn còn được phép hủy. Pha 2 chuyển phép trừ kho thành một lệnh UPDATE có điều kiện đủ tồn. Checkout khóa giỏ, xử lý món theo thứ tự mã món để giảm nguy cơ khóa chéo và chỉ tạo đơn khi giữ được đủ số lượng cho mọi món. Khi hủy hoặc chuyển trạng thái, hệ thống khóa dòng đơn trước khi quyết định có hoàn kho hay không.
 
-Trong phép thử 32 khách tranh 8 suất, ba lượt baseline tạo 7, 9 và 9 đơn, với số tồn tương ứng 3, 2 và 2. Bản tích hợp tạo 8 đơn, tồn 0 và trả 24 phản hồi hết món ở từng lượt. Tổng số đơn vượt kho trong ba lượt giảm từ 2 xuống 0. Các tình huống hai yêu cầu checkout cùng giỏ hoặc cùng hủy một đơn được kiểm tra riêng bằng kiểm thử đồng thời. [Kết quả đối soát](docs/phase2-evaluation.md) · [Kiểm thử đồng thời tại bản tích hợp](https://github.com/ryuuch1/ByteMe/blob/4f63c54/src/test/java/org/example/ConcurrencyBaselineTest.java)
+Các tình huống hai yêu cầu checkout cùng giỏ hoặc cùng hủy một đơn được kiểm tra riêng bằng [kiểm thử đồng thời](https://github.com/ryuuch1/ByteMe/blob/4f63c54/src/test/java/org/example/ConcurrencyBaselineTest.java).
+
+Bảng dưới đối chiếu kết quả checkout trên Kaggle giữa baseline và bản tích hợp A+B+C. Mỗi lượt bắt đầu với 8 suất và 32 yêu cầu đồng thời, mỗi yêu cầu mua một suất.
+
+| Bản | Lượt | Đơn đã lưu | Tồn cuối (suất) | Đơn vượt kho | Sai lệch tồn (suất) | Phản hồi hết hàng đúng dự kiến | Lỗi ngoài dự kiến |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1 | 7 | 3 | 0 | 2 | 0 | 25 |
+| Baseline | 2 | 9 | 2 | 1 | 3 | 0 | 23 |
+| Baseline | 3 | 9 | 2 | 1 | 3 | 0 | 23 |
+| Tích hợp | 1 | 8 | 0 | 0 | 0 | 24 | 0 |
+| Tích hợp | 2 | 8 | 0 | 0 | 0 | 24 | 0 |
+| Tích hợp | 3 | 8 | 0 | 0 | 0 | 24 | 0 |
+
+Sai lệch tồn bằng tồn cuối cộng số suất đã bán rồi trừ tồn đầu. Ở lượt baseline đầu tiên, 7 đơn đã lưu tương ứng với 7 suất đã bán. Lẽ ra còn 1 suất, nhưng hệ thống ghi còn 3, tức lệch 2 suất dù chưa bán vượt kho. Bản tích hợp bán đủ 8 suất trong cả ba lượt. Mỗi lượt, 24 yêu cầu còn lại nhận phản hồi `409 INSUFFICIENT_STOCK` đúng dự kiến. [Báo cáo đối soát](docs/phase2-evaluation.md)
 
 ### 2.2. B · Giảm chi phí tìm món và đọc danh sách đơn
 
