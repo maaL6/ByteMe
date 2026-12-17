@@ -12,12 +12,13 @@ ByteMe dùng Java 21, Spring Boot, Spring Security với JWT RS256 và MySQL 8.4
 
 ## 2. Các vấn đề và cải tiến ở pha 2
 
-| Phần | Câu hỏi cần giải quyết | Bằng chứng dùng để đánh giá |
+| Phần | Công việc | Hoàn thành khi|
 | --- | --- | --- |
-| A (Bảo) · Tính đúng khi xử lý đồng thời | Hai yêu cầu cùng mua hoặc cùng hủy có thể làm sai tồn kho không? | Đối chiếu đơn đã ghi, tồn cuối và phản hồi API. |
-| B (Long) · Hiệu năng cơ sở dữ liệu | MySQL phải đọc bao nhiêu dữ liệu khi tìm món hoặc lấy một trang đơn? | Kế hoạch thực thi SQL và số truy vấn cho một trang. |
-| C (Hưng) · Hiệu năng đọc và bảo vệ tài nguyên | Có thể phục vụ các lượt xem món lặp lại nhanh hơn và giới hạn lượng CPU dành cho đăng nhập như thế nào? | Đo riêng bản C, kiểm thử cache, giới hạn BCrypt và quyền truy cập tài liệu API. |
-| D (Minh) · Quan sát và đánh giá | Làm sao biết thay đổi nào có ích, ở thao tác nào và dưới mức tải nào? | Chạy cùng dữ liệu và kịch bản trên hai phiên bản, lưu kết quả từng lượt để đối chiếu. |
+| A (Bảo) · Tính đúng khi xử lý đồng thời |Trừ và hoàn kho bằng một câu UPDATE … WHERE stock_quantity >= ?. Khóa đơn khi hủy, đổi trạng thái; khóa giỏ khi checkout. Viết test nhiều luồng. | N checkout vào món tồn K < N cho đúng K đơn, tồn về 0. Hai lệnh hủy cùng lúc chỉ hoàn kho một lần.|
+| B (Long) · Hiệu năng cơ sở dữ liệu | Index cho cột lọc và sắp xếp, FULLTEXT cho tìm kiếm, bỏ N+1 ở danh sách đơn, chỉnh pool kết nối.| EXPLAIN không còn quét toàn bảng. Danh sách 20 đơn giảm từ 22 xuống khoảng 3 truy vấn. |
+| C (Hưng) · Hiệu năng đọc và bảo vệ tài nguyên | Cache-aside cho menu và tìm kiếm, xóa cache khi Admin sửa món. Giới hạn số lần BCrypt chạy song song. Thêm CSP. | Có test cache (đọc lần hai không chạm DB, sửa món thì cache bị xóa, checkout không đọc cache). P95 của menu và đăng nhập giảm theo số đo của D. |
+| D (Minh) · Quan sát và đánh giá | Bật metric Actuator và Micrometer. Viết 4 kịch bản k6 (đọc, đăng nhập, checkout tranh chấp, hỗn hợp) và dữ liệu lớn. Đo trước khi merge, đo lại sau, viết báo cáo.
+ | Có bảng trước/sau cho từng kịch bản (RPS, P95, P99, tỉ lệ lỗi, số đơn bán vượt kho) trên cùng cấu hình Kaggle CPU. |
 
 ### 2.1. A · Giữ đúng tồn kho khi đặt và hủy đơn
 
