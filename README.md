@@ -6,7 +6,7 @@
 
 ByteMe phục vụ một nhà hàng nhận đơn ăn tại chỗ và giao tận nơi. Khách xem thực đơn, thêm món vào giỏ, đặt đơn và có thể hủy khi đơn còn chờ xác nhận. Nhân viên tiếp nhận và cập nhật tiến độ đơn. Quản trị viên quản lý món, giá và số lượng còn bán.
 
-Giả sử bếp còn **8 suất** và có **32 khách** cùng đặt món, mỗi khách mua một suất. Nếu các giỏ đều hợp lệ, hệ thống phải tạo đúng 8 đơn, trả lời hết món cho 24 khách còn lại và ghi nhận tồn cuối bằng 0. Trong lúc đó, những khách đang xem thực đơn vẫn cần nhận được phản hồi nhanh. Hai nhu cầu này dẫn tới hai cách xử lý khác nhau trong ByteMe: thực đơn có thể dùng lại kết quả đọc gần đây, còn quyết định nhận đơn phải căn cứ vào tồn kho trong giao dịch hiện tại.
+Giả sử bếp còn 8 suất và có 32 khách cùng đặt món, mỗi khách mua một suất. Nếu các giỏ đều hợp lệ, hệ thống phải tạo đúng 8 đơn, trả lời hết món cho 24 khách còn lại và ghi nhận tồn cuối bằng 0. Trong lúc đó, những khách đang xem thực đơn vẫn cần nhận được phản hồi nhanh. Hai nhu cầu này dẫn tới hai cách xử lý khác nhau trong ByteMe: thực đơn có thể dùng lại kết quả đọc gần đây, còn quyết định nhận đơn phải căn cứ vào tồn kho trong giao dịch hiện tại.
 
 ByteMe dùng Java 21, Spring Boot, Spring Security với JWT RS256 và MySQL 8.4. Pha 2 giữ ứng dụng dạng monolith phân tầng. Controller nhận yêu cầu REST/JSON, Service thực thi quy tắc nghiệp vụ và Repository truy cập MySQL qua Spring Data JPA. Khi checkout, việc trừ kho, lưu đơn cùng tên và đơn giá tại thời điểm mua, rồi dọn giỏ diễn ra trong cùng một giao dịch. [Thiết kế kiến trúc](docs/architecture-single-restaurant.md) · [Thiết kế cơ sở dữ liệu](docs/database-design.md)
 
@@ -14,22 +14,35 @@ ByteMe dùng Java 21, Spring Boot, Spring Security với JWT RS256 và MySQL 8.4
 
 | Phần | Câu hỏi cần giải quyết | Bằng chứng dùng để đánh giá |
 | --- | --- | --- |
-| A · Tính đúng khi xử lý đồng thời | Hai yêu cầu cùng mua hoặc cùng hủy có thể làm sai tồn kho không? | Đối chiếu đơn đã ghi, tồn cuối và phản hồi API. |
-| B · Hiệu năng cơ sở dữ liệu | MySQL phải đọc bao nhiêu dữ liệu khi tìm món hoặc lấy một trang đơn? | Kế hoạch thực thi SQL và số truy vấn cho một trang. |
-| C · Hiệu năng đọc và bảo vệ tài nguyên | Có thể phục vụ các lượt xem món lặp lại nhanh hơn và giới hạn lượng CPU dành cho đăng nhập như thế nào? | Đo riêng bản C, kiểm thử cache, giới hạn BCrypt và quyền truy cập tài liệu API. |
-| D · Quan sát và đánh giá | Làm sao biết thay đổi nào có ích, ở thao tác nào và dưới mức tải nào? | Chạy cùng dữ liệu và kịch bản trên hai phiên bản, lưu kết quả từng lượt để đối chiếu. |
+| A (Bảo) · Tính đúng khi xử lý đồng thời | Hai yêu cầu cùng mua hoặc cùng hủy có thể làm sai tồn kho không? | Đối chiếu đơn đã ghi, tồn cuối và phản hồi API. |
+| B (Long) · Hiệu năng cơ sở dữ liệu | MySQL phải đọc bao nhiêu dữ liệu khi tìm món hoặc lấy một trang đơn? | Kế hoạch thực thi SQL và số truy vấn cho một trang. |
+| C (Hưng) · Hiệu năng đọc và bảo vệ tài nguyên | Có thể phục vụ các lượt xem món lặp lại nhanh hơn và giới hạn lượng CPU dành cho đăng nhập như thế nào? | Đo riêng bản C, kiểm thử cache, giới hạn BCrypt và quyền truy cập tài liệu API. |
+| D (Minh) · Quan sát và đánh giá | Làm sao biết thay đổi nào có ích, ở thao tác nào và dưới mức tải nào? | Chạy cùng dữ liệu và kịch bản trên hai phiên bản, lưu kết quả từng lượt để đối chiếu. |
 
 ### 2.1. A · Giữ đúng tồn kho khi đặt và hủy đơn
 
 Ở pha 1, hai giao dịch có thể cùng đọc một giá trị tồn rồi ghi đè kết quả của nhau. Hai yêu cầu hủy cũng có thể cùng thấy đơn còn được phép hủy. Pha 2 chuyển phép trừ kho thành một lệnh UPDATE có điều kiện đủ tồn. Checkout khóa giỏ, xử lý món theo thứ tự mã món để giảm nguy cơ khóa chéo và chỉ tạo đơn khi giữ được đủ số lượng cho mọi món. Khi hủy hoặc chuyển trạng thái, hệ thống khóa dòng đơn trước khi quyết định có hoàn kho hay không.
 
-Trong phép thử 32 khách tranh 8 suất, ba lượt baseline tạo **7, 9 và 9 đơn**, với số tồn tương ứng **3, 2 và 2**. Bản tích hợp tạo **8 đơn, tồn 0 và trả 24 phản hồi hết món** ở từng lượt. Tổng số đơn vượt kho trong ba lượt giảm từ 2 xuống 0. Các tình huống hai yêu cầu checkout cùng giỏ hoặc cùng hủy một đơn được kiểm tra riêng bằng kiểm thử đồng thời. [Kết quả đối soát](docs/phase2-evaluation.md) · [Kiểm thử đồng thời tại bản tích hợp](https://github.com/ryuuch1/ByteMe/blob/4f63c54/src/test/java/org/example/ConcurrencyBaselineTest.java)
+Các tình huống hai yêu cầu checkout cùng giỏ hoặc cùng hủy một đơn được kiểm tra riêng bằng [kiểm thử đồng thời](https://github.com/ryuuch1/ByteMe/blob/4f63c54/src/test/java/org/example/ConcurrencyBaselineTest.java).
+
+Bảng dưới đối chiếu kết quả checkout trên Kaggle giữa baseline và bản tích hợp A+B+C. Mỗi lượt bắt đầu với 8 suất và 32 yêu cầu đồng thời, mỗi yêu cầu mua một suất.
+
+| Bản | Lượt | Đơn đã lưu | Tồn cuối (suất) | Đơn vượt kho | Sai lệch tồn (suất) | Phản hồi hết hàng đúng dự kiến | Lỗi ngoài dự kiến |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 1 | 7 | 3 | 0 | 2 | 0 | 25 |
+| Baseline | 2 | 9 | 2 | 1 | 3 | 0 | 23 |
+| Baseline | 3 | 9 | 2 | 1 | 3 | 0 | 23 |
+| Tích hợp | 1 | 8 | 0 | 0 | 0 | 24 | 0 |
+| Tích hợp | 2 | 8 | 0 | 0 | 0 | 24 | 0 |
+| Tích hợp | 3 | 8 | 0 | 0 | 0 | 24 | 0 |
+
+Sai lệch tồn bằng tồn cuối cộng số suất đã bán rồi trừ tồn đầu. Ở lượt baseline đầu tiên, 7 đơn đã lưu tương ứng với 7 suất đã bán. Lẽ ra còn 1 suất, nhưng hệ thống ghi còn 3, tức lệch 2 suất dù chưa bán vượt kho. Bản tích hợp bán đủ 8 suất trong cả ba lượt. Mỗi lượt, 24 yêu cầu còn lại nhận phản hồi `409 INSUFFICIENT_STOCK` đúng dự kiến. [Báo cáo đối soát](docs/phase2-evaluation.md)
 
 ### 2.2. B · Giảm chi phí tìm món và đọc danh sách đơn
 
 Trước cải tiến, tìm từ khóa giữa tên hoặc mô tả món bằng LIKE có thể buộc MySQL duyệt nhiều dòng. Khi nhân viên mở trang 20 đơn, ứng dụng còn có thể gửi thêm một truy vấn cho mỗi đơn để lấy các món đi kèm.
 
-Nhóm bổ sung chỉ mục cho các đường truy vấn thường dùng. Với từ khóa phù hợp, MySQL dùng FULLTEXT ngram để chọn món có khả năng khớp rồi kiểm tra lại điều kiện LIKE. Với danh sách đơn, Hibernate lấy các dòng món theo lô. Kiểm thử trang **20 đơn** ghi nhận **3 câu SQL** gồm đếm đơn, lấy trang và lấy các món của cả trang. Trong phép đo riêng bằng EXPLAIN ANALYZE, truy vấn tìm “phở” giảm từ **4,41 xuống 0,25 ms**. Đây là thời gian thực thi truy vấn trên bộ dữ liệu của bài đo SQL. [Báo cáo đo truy vấn của B](https://github.com/ryuuch1/ByteMe/blob/4f63c54/docs/benchmarks/task-b.md)
+Nhóm bổ sung chỉ mục cho các đường truy vấn thường dùng. Với từ khóa phù hợp, MySQL dùng FULLTEXT ngram để chọn món có khả năng khớp rồi kiểm tra lại điều kiện LIKE. Với danh sách đơn, Hibernate lấy các dòng món theo lô. Kiểm thử trang 20 đơn ghi nhận 3 câu SQL gồm đếm đơn, lấy trang và lấy các món của cả trang. Trong phép đo riêng bằng EXPLAIN ANALYZE, truy vấn tìm “phở” giảm từ 4,41 xuống 0,25 ms. Đây là thời gian thực thi truy vấn trên bộ dữ liệu của bài đo SQL. [Báo cáo đo truy vấn của B](https://github.com/ryuuch1/ByteMe/blob/4f63c54/docs/benchmarks/task-b.md)
 
 ### 2.3. C · Phục vụ các lượt đọc lặp lại và kiểm soát đăng nhập
 
@@ -45,13 +58,13 @@ Với đăng nhập, một semaphore giới hạn số phép BCrypt chạy đồ
 | Toàn bộ kịch bản đọc | 2.543,225 | 4.275,709 |
 | Đăng nhập | 1.926,955 | 1.875,429 |
 
-Trong tải có nhiều lượt đọc lặp lại, P95 xem menu giảm **99,07%** và tìm món giảm **98,45%**. Danh sách đơn nằm ngoài cache thực đơn. P95 của thao tác này tăng **51,93%** trong phiên đo riêng C, nhưng phép đo chưa xác định nguyên nhân của mức tăng. P95 toàn kịch bản được tính trên các yêu cầu đọc của từng lượt. Với đăng nhập, P95 giảm nhẹ trong khi thông lượng cũng giảm từ 37,291 xuống 36,721 yêu cầu/giây. [Phân tích phiên đo riêng C](docs/phase2-evaluation.md)
+Trong tải có nhiều lượt đọc lặp lại, P95 xem menu giảm 99,07% và tìm món giảm 98,45%. Danh sách đơn nằm ngoài cache thực đơn. P95 của thao tác này tăng 51,93% trong phiên đo riêng C, nhưng phép đo chưa xác định nguyên nhân của mức tăng. P95 toàn kịch bản được tính trên các yêu cầu đọc của từng lượt. Với đăng nhập, P95 giảm nhẹ trong khi thông lượng cũng giảm từ 37,291 xuống 36,721 yêu cầu/giây. [Phân tích phiên đo riêng C](docs/phase2-evaluation.md)
 
 ### 2.4. D · Tổ chức thực nghiệm và đối chiếu kết quả
 
 Nhóm bổ sung profile benchmark với Spring Boot Actuator và Micrometer để thu số liệu HTTP, JVM và pool kết nối. Script SQL chuẩn bị dữ liệu chung. k6 phát bốn loại tải gồm đọc, đăng nhập, checkout tranh chấp và hỗn hợp. Trình chạy Python điều phối các lượt đo, thu mẫu Prometheus và đối soát đơn với tồn kho sau checkout. Nhờ vậy, một phản hồi 409 do hết món được ghi nhận là kết quả nghiệp vụ dự kiến, còn sai lệch giữa số đơn và tồn cuối vẫn được phát hiện qua SQL. [Dữ liệu thực nghiệm](scripts/phase2-seed.sql) · [Kịch bản k6](kaggle/script/phase2.js) · [Trình chạy và tổng hợp](kaggle/script/run_phase2.py)
 
-Nhóm chạy baseline tại `4767b09`, sau đó thực hiện hai phiên so sánh: baseline với bản riêng C `8a22249`, và baseline với bản tích hợp `4f63c54`. Mỗi phiên so sánh gồm **2 bản × 4 kịch bản × 3 lượt = 24 lượt**. Mọi chênh lệch được tính với baseline chạy lại trong cùng phiên. Phiên baseline đầu tiên còn bảng tổng hợp từ ảnh. Hai phiên so sánh có dữ liệu theo lượt để kiểm tra lại kết quả.
+Nhóm chạy baseline tại `4767b09`, sau đó thực hiện hai phiên so sánh: baseline với bản riêng C `8a22249`, và baseline với bản tích hợp `4f63c54`. Mỗi phiên so sánh gồm 2 bản × 4 kịch bản × 3 lượt = 24 lượt. Mọi chênh lệch được tính với baseline chạy lại trong cùng phiên. Phiên baseline đầu tiên còn bảng tổng hợp từ ảnh. Hai phiên so sánh có dữ liệu theo lượt để kiểm tra lại kết quả.
 
 ## 3. Kết quả bản tích hợp và phạm vi kết luận
 
@@ -64,7 +77,7 @@ Bảng dưới lấy từ phiên Kaggle CPU có hạn mức 4 CPU và 30 GiB RAM
 | Checkout tranh chấp | 862,035 | 859,673 | 35,955 → 36,994 |
 | Hỗn hợp | 440,976 | 112,158 | 32,900 → 32,992 |
 
-Bản tích hợp cải thiện rõ nhất ở kịch bản đọc: P95 giảm **98,02%** và số lượt k6 không kịp khởi chạy giảm từ **3.317 xuống 0** trong ba lượt. Riêng thao tác xem danh sách đơn, P95 giảm từ 3.850,588 xuống 83,375 ms. Kết quả HTTP này phản ánh toàn bộ bản tích hợp. Số truy vấn ở mục 2.2 là bằng chứng trực tiếp cho thay đổi ở tầng dữ liệu.
+Bản tích hợp cải thiện rõ nhất ở kịch bản đọc: P95 giảm 98,02% và số lượt k6 không kịp khởi chạy giảm từ 3.317 xuống 0 trong ba lượt. Riêng thao tác xem danh sách đơn, P95 giảm từ 3.850,588 xuống 83,375 ms. Kết quả HTTP này phản ánh toàn bộ bản tích hợp. Số truy vấn ở mục 2.2 là bằng chứng trực tiếp cho thay đổi ở tầng dữ liệu.
 
 Với checkout, thời gian phản hồi thay đổi ít nhưng cả ba lượt đều bán đúng số suất còn lại. Với đăng nhập, P95 tăng nhẹ và thông lượng giảm nhẹ. Thực nghiệm tại cấu hình này chưa cho thấy đăng nhập nhanh hơn sau tích hợp. [Bảng đầy đủ gồm P99, tỷ lệ lỗi, số đơn vượt kho và lượt bị bỏ](docs/phase2-evaluation.md)
 
@@ -102,7 +115,7 @@ docker compose exec mysql sh -c 'mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYS
 
 Mở [Swagger UI trên máy đang chạy ByteMe](http://localhost:8080/swagger-ui/index.html). Dữ liệu mẫu có khách `an.customer@byteme.example`, nhân viên `huong.employee@byteme.example` và quản trị viên `admin@byteme.example`. Mật khẩu demo chung là `ByteMeDemo!2026`.
 
-1. Đăng nhập bằng tài khoản khách qua `POST /api/auth/token`, lấy access token và nhập vào **Authorize**.
+1. Đăng nhập bằng tài khoản khách qua `POST /api/auth/token`, lấy access token và nhập vào Authorize.
 2. Gọi `GET /api/foods`, chọn một món còn hàng và dùng `POST /api/cart/items` để thêm vào giỏ.
 3. Gọi `POST /api/orders` với JSON `{"orderType":"DINE_IN","tableNumber":"B05","paymentMethod":"CASH"}`. Lưu mã đơn, kiểm tra lại bằng `GET /api/orders/{orderId}` rồi gọi `GET /api/cart` để xem giỏ sau checkout.
 
